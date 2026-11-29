@@ -113,6 +113,8 @@ export default function Editor({ id, user }) {
   const shareBlobs = useRef({});                    // 📲 dalinimuisi paruošti video failai
   const [sharing, setSharing] = useState("");
   const [autoplay, setAutoplay] = useState(false);  // groti tik ką tik sukurtą peržiūrą
+  const [fmtJob, setFmtJob] = useState(null);        // 📐 kiti formatai kuriami fone (po pagrindinio video)
+  const fmtWatch = useRef("");
 
   useEffect(() => {
     Promise.all([api("/projects/" + id), api("/options")]).then(([p, o]) => {
@@ -328,6 +330,17 @@ export default function Editor({ id, user }) {
     catch (e) { setError(e.message); }
   }
 
+  // 📐 kiti formatai (16:9, 4:5) kuriami po pagrindinio video – sekam eigą ir atnaujinam, kai paruošti
+  useEffect(() => {
+    const fin = proj && proj.outputs && proj.outputs.final;
+    const jid = fin && fin.formats_job;
+    if (!jid || !(fin.formats_pending || []).length || fmtWatch.current === jid) return;
+    fmtWatch.current = jid;
+    waitJob(jid, j => { setFmtJob(j); api("/projects/" + id).then(setProj).catch(() => {}); })
+      .catch(() => {})
+      .finally(() => { setFmtJob(null); api("/projects/" + id).then(setProj).catch(() => {}); });
+  }, [proj, id]);
+
   const live = useMemo(() => fileUrl(`/projects/${id}/tile/live`, "&v=" + saved), [id, saved]);
   if (error && !proj) return <div className="page"><div className="error">{error}</div></div>;
   const out0 = (proj && proj.outputs) || {};
@@ -489,6 +502,13 @@ export default function Editor({ id, user }) {
                 <a className="btn ghost small" href={fileUrl(`/projects/${id}/files/visi_formatai.zip`, "&download=1&v=" + out.final.at)}>📦 Visi (ZIP)</a>
               )}
             </div>
+            {(out.final.formats_pending || []).length > 0 && (
+              <div className="hint" style={{ margin: "6px 0" }}>
+                ⏳ Kiti formatai ({out.final.formats_pending.join(", ")}) kuriami fone
+                {fmtJob ? ` – ${Math.round((fmtJob.progress || 0) * 100)}% · ${fmtJob.message || ""}` : "…"}
+                {" "}Pagrindinį video galite atsisiųsti jau dabar.
+              </div>
+            )}
             <div className="formats">
               {(out.final.formats || [{ fmt: s.format, file: "reels.mp4", cover: out.final.cover }]).map(f => (
                 <div className="fmt" key={f.fmt}>
@@ -821,9 +841,10 @@ export default function Editor({ id, user }) {
             </div>
             <div className="section">
               <h3>🎁 Grafikos efektai</h3>
-              <div className="hint">Parenkami pagal tai, ką sakote: skaičiai – grafikas, klausimas – žinutės ir pan.</div>
+              <div className="hint">Parenkami pagal tai, ką sakote; kiekvienas pasirinktas įdedamas bent kartą (į laisvą vietą).
+                Grafikas ir skaitiklis – tik kai kalboje yra skaičių. 3D akcentai – viršuje, „✨ 3D akcentai“.</div>
               <div className="chips">
-                {Object.entries(opts.gfx).filter(([k]) => !FX3D.includes(k)).map(([k, label]) => (
+                {Object.entries(opts.gfx).filter(([k]) => !FX3D.includes(k) && !(opts.accents && opts.accents.kinds[k])).map(([k, label]) => (
                   <button key={k} type="button" className={"chip" + (s.gfx_kinds.includes(k) ? " on" : "")}
                           onClick={() => set({ gfx_kinds: s.gfx_kinds.includes(k) ? s.gfx_kinds.filter(x => x !== k) : [...s.gfx_kinds, k] })}>
                     {label}
@@ -880,7 +901,7 @@ export default function Editor({ id, user }) {
         {tab === "pace" && (
           <div className="section card">
             <Switch on={s.all_formats !== false} onChange={v => set({ all_formats: v })} title="📐 Kartu sukurti 3 formatus"
-                    desc="Kuriant video – dar 2 formatai: 9:16 (Reels, TikTok), 16:9 (YouTube), 4:5 (Instagram). Kūrimas trunka ilgiau." />
+                    desc="Kuriant video – dar 2 formatai: 9:16 (Reels, TikTok), 16:9 (YouTube), 4:5 (Instagram). Jie kuriami fone po pagrindinio video – jo laukti nereikia." />
             <div className="field">
               <label>Ilgiausia trukmė</label>
               <Chips items={opts.lengths.map(x => [x, x])} value={s.length} onChange={v => set({ length: v })} />

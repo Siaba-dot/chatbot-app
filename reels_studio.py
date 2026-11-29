@@ -363,6 +363,51 @@ def moment_filter(at, length):
             f"gamma_r='1+0.16*{k}':gamma_g='1+0.05*{k}':gamma_b='1-0.18*{k}':eval=frame")
 
 
+_SPATIAL = ("vignette", "unsharp", "noise", "gblur", "boxblur", "drawbox")
+_ASSET_DIR = os.path.join(tempfile.gettempdir(), "reels_color_assets")
+
+
+def color_assets(color, W, H):
+    """Spalvų filtras kaip (spalvų lentelė PNG, vinjetės PNG) – sugeneruojama vieną kartą tuo pačiu ffmpeg filtru,
+    todėl vaizdas toks pat. (None, None) – jei filtrą taip pakeisti negalima (pvz. erdviniai filtrai be vinjetės)."""
+    chain = list(COLOR_FILTERS.get(color, []) or [])
+    pix = [f for f in chain if not f.startswith(_SPATIAL)]
+    spatial = [f for f in chain if f.startswith(_SPATIAL)]
+    if not pix or any(not f.startswith("vignette") for f in spatial) or len(spatial) > 1:
+        return None, None
+    import hashlib
+    os.makedirs(_ASSET_DIR, exist_ok=True)
+    key = hashlib.sha1("|".join(pix).encode()).hexdigest()[:12]
+    lut = os.path.join(_ASSET_DIR, f"lut_{key}.png")
+    if not os.path.exists(lut):
+        tmp_ = lut + f".{os.getpid()}.png"
+        r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "haldclutsrc=8", "-frames:v", "1",
+                            "-vf", ",".join(pix), tmp_], capture_output=True)
+        if r.returncode != 0 or not os.path.exists(tmp_):
+            return None, None
+        os.replace(tmp_, lut)
+    vig = None
+    if spatial:  # vinjetė: tas pats ffmpeg filtras ant baltos plokštumos -> juodas sluoksnis su permatomumu
+        vkey = hashlib.sha1(f"{spatial[0]}|{W}x{H}".encode()).hexdigest()[:12]
+        vig = os.path.join(_ASSET_DIR, f"vig_{vkey}.png")
+        if not os.path.exists(vig):
+            fac = vig + f".{os.getpid()}.f.png"
+            r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"color=white:s={W}x{H}",
+                                "-frames:v", "1", "-vf", f"{spatial[0]},format=gray", fac], capture_output=True)
+            if r.returncode != 0 or not os.path.exists(fac):
+                return None, None
+            from PIL import Image as _I
+            g = _I.open(fac).convert("L")
+            a = g.point(lambda v: 255 - v)
+            layer = _I.new("RGBA", g.size, (0, 0, 0, 0))
+            layer.putalpha(a)
+            tmp_ = vig + f".{os.getpid()}.png"
+            layer.save(tmp_)
+            os.replace(tmp_, vig)
+            os.unlink(fac)
+    return lut, vig
+
+
 def look_graph(inp, out, color="Natūralios", effects=(), W=1080, H=1920, duration=10.0, still=False,
                pre=(), post=(), fps=30):
     """Filtrų grandinė nuo `inp` iki `out` etikečių: spalvų filtras + efektai.
@@ -1191,7 +1236,7 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
             fx_list = [(t, k) for t, k in pl["fx"] if t < duration - 0.6]
             gfx = [dict(it, t=it["t"] / speed) for it in anims.get("gfx", [])
                    if it["t"] / speed < duration - fxpack.LEN.get(it.get("kind"), 2.5) * 0.6]
-            spins = [it for it in gfx if it["kind"] in fxpack.SPIN_KINDS][:3]
+            spins = [it for it in gfx if it["kind"] in fxpack.SPIN_KINDS][:12]
             if spins:  # 📱 / 🖼 3D efektai įdedami į patį vaizdą – spalvos, titrai ir kt. ant viršaus
                 def _spin_prog(k, n_):  # 3D efektai – ilgiausia dalis: eiga ir žinutė, kad nebūtų „sustojęs“
                     if progress:
@@ -1227,7 +1272,27 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
         if moment:  # akimirkos metu kadras švelniai priartėja (titrai – kartu su vaizdu)
             punch_f += punch_filters(W, H, [moment_at], amp=0.06, length=moment_len, fps=vfps)
         pre += punch_f
-        graph = [look_graph("[0:v]", "[base]", color, effects, W, H, duration, pre=pre, post=post, fps=vfps)]
+        inputs = ["-i", path]
+
+        def add_input(*args):
+            n = sum(1 for x in inputs if x == "-i")
+            inputs.extend(args)
+            return n
+
+        # ⚡ spalvų filtras – iš anksto paruošta spalvų lentelė (LUT) ir vinjetės paveikslėlis: tas pats vaizdas,
+        # bet daug greičiau nei kiekvienam kadrui iš eilės taikyti spalvų balansą, kreives ir vinjetę
+        lut, vig = color_assets(color, W, H)
+        src_lbl, look_color = "[0:v]", color
+        graph = []
+        if lut:
+            k_ = add_input("-i", lut)
+            graph.append(f"[0:v][{k_}:v]haldclut,format=yuv420p[lutc]")  # toliau – įprastu (greitesniu) formatu
+            src_lbl, look_color = "[lutc]", None
+            if vig:
+                k_ = add_input("-i", vig)
+                graph.append(f"[lutc][{k_}:v]overlay=format=yuv420,format=yuv420p[lutv]")
+                src_lbl = "[lutv]"
+        graph.append(look_graph(src_lbl, "[base]", look_color, effects, W, H, duration, pre=pre, post=post, fps=vfps))
         vout = "[base]"
         if moment:
             graph.append(f"[base]{moment_filter(moment_at, moment_len)}[mbase]")
@@ -1254,13 +1319,6 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
             graph += gradient_chains(vout, "[gold]", W, H, fps, total + 1, accent, masks, tmp, template,
                                      hook_ypos=hook_ypos, shine=shine, size=text_size)
             vout = "[gold]"
-        inputs = ["-i", path]
-
-        def add_input(*args):
-            n = sum(1 for x in inputs if x == "-i")
-            inputs.extend(args)
-            return n
-
         thumbs = []
         if anims and (phone_times or any(it["kind"] in fxpack.OVERLAY_KINDS for it in gfx)):  # kadrai kortelėms
             tdir = os.path.join(tmp, "thumbs")
@@ -1274,11 +1332,11 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
             dp, box = fxpack.device_png(os.path.join(tmp, "device.png"), W, H)
             graph += fxpack.pip_chains(vout, f"[pipo{gi_}]", it["t"], W, H, fps, _filter_path(dp), box, f"pp{gi_}")
             vout = f"[pipo{gi_}]"
-        for gi_, it in enumerate([x for x in gfx if x["kind"] == "reel"][:3]):  # 🎞️ prasisukanti kino juosta
+        for gi_, it in enumerate([x for x in gfx if x["kind"] == "reel"][:6]):  # 🎞️ prasisukanti kino juosta
             rp = fxpack.reel_png(os.path.join(tmp, f"reel{gi_}.png"), W, H)
             graph += fxpack.reel_chains(vout, f"[rlo{gi_}]", it["t"], W, H, fps, _filter_path(rp), f"rl{gi_}")
             vout = f"[rlo{gi_}]"
-        for gi_, it in enumerate([x for x in gfx if x["kind"] in fxpack.OVERLAY_KINDS][:4]):  # efektai su kadrais
+        for gi_, it in enumerate([x for x in gfx if x["kind"] in fxpack.OVERLAY_KINDS][:8]):  # efektai su kadrais
             if not thumbs:
                 break
             op_ = fxpack.render_overlay(it["kind"], thumbs, os.path.join(tmp, f"gfx{gi_}.mov"), W, H, fps,
