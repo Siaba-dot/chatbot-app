@@ -22,7 +22,7 @@ function pickMime() {
 
 const RATIOS = { "9:16": 9 / 16, "16:9": 16 / 9, "1:1": 1, "4:5": 4 / 5 };
 
-export default function Recorder({ projectId, format = "9:16", fit = "fill", onFitChange, onClose, onRecorded }) {
+export default function Recorder({ projectId, format = "9:16", fit = "fill", onFitChange, onClose, onRecorded, onVoice, voiceFirst = false }) {
   const ratio = RATIOS[format] || 9 / 16;   // plotis / aukštis – kaip bus filmuojama
   const [stage, setStage] = useState("setup");       // setup | live | rec | review
   const [script, setScript] = useState(() => load("script_" + projectId, ""));
@@ -217,20 +217,33 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
     if (audioCtx.current) { audioCtx.current.close(); audioCtx.current = null; }
     setBlobUrl(URL.createObjectURL(blob.current));
     setStage("review");
-    setMsg("Peržiūrėkite įrašą. Jei tinka – spauskite „Pridėti šį įrašą“.");
+    setMsg(onVoice ? "Peržiūrėkite įrašą. Pasirinkite, kur jį naudoti: kaip video montažui ar tik kaip įgarsinimą (balsą)."
+      : "Peržiūrėkite įrašą. Jei tinka – spauskite „Pridėti šį įrašą“.");
   }
-  async function use() {
-    setSending(true);
+  function recFile() {
     const ext = blob.current.type.includes("mp4") ? ".mp4" : ".webm";
     const stamp = new Date().toLocaleTimeString("lt-LT", { hour: "2-digit", minute: "2-digit" }).replace(":", "-");
-    const file = new File([blob.current], `irasas_${stamp}${ext}`, { type: blob.current.type });
+    return new File([blob.current], `irasas_${stamp}${ext}`, { type: blob.current.type });
+  }
+  async function use(asVoice) {  // asVoice – įrašas naudojamas kaip įgarsinimas (tik garsas), ne video montažui
+    setSending(true);
     try {
-      await onRecorded(file, script.trim());
+      await (asVoice ? onVoice : onRecorded)(recFile(), script.trim());
       onClose();
     } catch (e) {
       setErr(e.message);
       setSending(false);
     }
+  }
+  function saveToDevice() {  // 💾 išsaugoti įrašą savo įrenginyje (dar prieš peržiūrą / naudojimą)
+    const f = recFile();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(f);
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
   function flip() {
     const f = facing === "user" ? "environment" : "user";
@@ -315,8 +328,16 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
           {stage === "review" && (
             <>
               <button className="btn" onClick={() => openCamera()} disabled={sending}>↩️ Filmuoti iš naujo</button>
+              <button className="btn" onClick={saveToDevice} disabled={sending} title="Išsaugoti įrašą telefone ar kompiuteryje">💾 Išsaugoti įrenginyje</button>
               <span className="spacer" />
-              <button className="btn gold" onClick={use} disabled={sending}>{sending ? "Įkeliama…" : "✓ Pridėti šį įrašą"}</button>
+              {onVoice && (
+                <button className={"btn " + (voiceFirst ? "gold" : "accent")} onClick={() => use(true)} disabled={sending}>
+                  {sending ? "Įkeliama…" : "🎙 Naudoti kaip įgarsinimą"}</button>
+              )}
+              {onRecorded && (
+                <button className={"btn " + (voiceFirst ? "accent" : "gold")} onClick={() => use(false)} disabled={sending}>
+                  {sending ? "Įkeliama…" : onVoice ? "🎬 Pridėti kaip video" : "✓ Pridėti šį įrašą"}</button>
+              )}
             </>
           )}
         </div>

@@ -98,3 +98,29 @@ def test_clean_voice_silences_hiss_in_pauses_keeps_final_s():
     assert hf(out[int(1.25 * sr):int(1.55 * sr)]) < hf(sig[int(1.25 * sr):int(1.55 * sr)]) / 8
     out = roundtrip(np.concatenate([speech(1.2), sil(0.3), speech(0.8), noise(0.12, 0.05), sil(0.4)]))
     assert len(out) / sr >= 2.3 + 0.12
+
+
+def test_own_recording_as_voiceover(client, make_user, media):
+    """🎙 Įrašas su sufleriu – tik įgarsinimui (ne video montažui), net ir be Premium."""
+    from conftest import new_project, upload, wait_job
+    _, h = make_user("basic")
+    pid = new_project(client, h)
+    upload(client, h, pid, media["image"])
+    with open(media["portrait"], "rb") as f:
+        r = client.post(f"/api/projects/{pid}/voiceover_upload", files={"file": ("irasas.mp4", f)},
+                        data={"script": "Labas, čia mano balsas."}, headers=h)
+    assert r.status_code == 200, r.text
+    p = r.json()
+    vo = p["settings"]["voiceover"]
+    assert vo["on"] and vo["own"].startswith("own_") and vo["text"] == "Labas, čia mano balsas."
+    assert len(p["clips"]) == 1                                         # įrašas nepridėtas prie video
+    assert client.get(f"/api/projects/{pid}/voiceover/{vo['own']}", headers=h).status_code == 200
+    st = wait_job(client, h, client.post(f"/api/projects/{pid}/render", json={"quick": True}, headers=h).json(), 300)
+    assert st["status"] == "done", st
+    assert st["result"]["duration"] >= 3.5                              # nuotrauka rodoma tiek, kiek trunka balsas
+    with open(media["silent"], "rb") as f:                               # be garso – aiški klaida
+        assert client.post(f"/api/projects/{pid}/voiceover_upload", files={"file": ("x.mp4", f)},
+                           headers=h).status_code == 400
+    p = client.delete(f"/api/projects/{pid}/voiceover_upload", headers=h).json()
+    assert not p["settings"]["voiceover"].get("own") and not p["settings"]["voiceover"]["on"]
+    assert client.get(f"/api/projects/{pid}/voiceover/{vo['own']}", headers=h).status_code == 404

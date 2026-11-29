@@ -183,6 +183,12 @@ export default function Editor({ id, user }) {
     await addFiles([file], true);
     if (script && !s.subtitle_text) set({ subtitle_text: script });  // be AI – titrai iš suflerio teksto
   }
+  async function onRecordedVoice(file, script) {  // 🎙 įrašas – tik įgarsinimui (jo garsas), ne video montažui
+    const p = await upload(`/projects/${id}/voiceover_upload`, file, { fields: { script: script || "" } });
+    setProj(p); setS(p.settings); setLines(null);
+    setTab("voice");
+    setToast("Įrašas išsaugotas kaip įgarsinimas 🎙 – video skambės jūsų balsu");
+  }
   async function removeClip(cid) {
     setProj(await api(`/projects/${id}/clips/${cid}`, { method: "DELETE" }));
     setLines(null);
@@ -822,7 +828,9 @@ export default function Editor({ id, user }) {
 
         {tab === "voice" && (
           <Voice id={id} s={s} set={set} setS={setS} opts={opts} user={user} setToast={setToast} setError={setError}
-                 clipsCount={proj.clips.length} busyJob={!!job} onAuto={autoFromText} />
+                 clipsCount={proj.clips.length} busyJob={!!job} onAuto={autoFromText}
+                 onRecordVoice={() => setRecording("voice")}
+                 onOwnChanged={p => { setProj(p); setS(p.settings); setLines(null); }} />
         )}
 
         {tab === "sound" && (
@@ -887,7 +895,8 @@ export default function Editor({ id, user }) {
                               onClose={() => setSounding(null)}
                               onSaved={(p, k) => { setProj(p); setLines(null); setSaved(n => n + 1);
                                 setToast(k === "none" ? "Kadro garsas pašalintas" : k === "voice" ? "Kadro įgarsinimas paruoštas 🎙" : k === "upvoice" ? "Balso įrašas pridėtas 🎙" : k === "upmusic" ? "Jūsų muzika pridėta 🎵" : k === "file" ? "Garsumas išsaugotas" : "Kadrui parinkta muzika 🎵"); }} />}
-      {recording && <Recorder projectId={id} format={s.format} fit={s.fit || "fill"} onFitChange={v => set({ fit: v })} onClose={() => setRecording(false)} onRecorded={onRecorded} />}
+      {recording && <Recorder projectId={id} format={s.format} fit={s.fit || "fill"} onFitChange={v => set({ fit: v })}
+        onClose={() => setRecording(false)} onRecorded={onRecorded} onVoice={onRecordedVoice} voiceFirst={recording === "voice"} />}
     </div>
   );
 }
