@@ -189,6 +189,13 @@ export default function Editor({ id, user }) {
     setTab("voice");
     setToast("Įrašas išsaugotas kaip įgarsinimas 🎙 – video skambės jūsų balsu");
   }
+  async function toggleMute(c) {  // 🔇 nutildyti / įjungti kadro garsą (balsą ir aplinkos garsus)
+    try {
+      setProj(await api(`/projects/${id}/clips/${c.id}/mute`, { method: "PUT", body: { muted: !c.muted } }));
+      setLines(null);
+      setToast(c.muted ? "Kadro garsas įjungtas 🔊" : "Kadras nutildytas 🔇 – sukurkite peržiūrą");
+    } catch (e) { setError(e.message); }
+  }
   async function removeClip(cid) {
     setProj(await api(`/projects/${id}/clips/${cid}`, { method: "DELETE" }));
     setLines(null);
@@ -596,13 +603,18 @@ export default function Editor({ id, user }) {
                     <img src={fileUrl(`/projects/${id}/clips/${c.id}/thumb`)} alt="" />
                     <div className="info">
                       <b>{c.name}</b>
-                      <span>{c.image ? "Nuotrauka" : c.trim ? `✂ ${fmtTime(c.trim[0])}–${fmtTime(c.trim[1])} (${(c.trim[1] - c.trim[0]).toFixed(1)} s)` : fmtTime(c.duration)} · {c.audio === "speech" ? "🎙 kalba" : c.audio === "silent" ? "🔇 be kalbos" : "be garso"}</span>
+                      <span>{c.image ? "Nuotrauka" : c.trim ? `✂ ${fmtTime(c.trim[0])}–${fmtTime(c.trim[1])} (${(c.trim[1] - c.trim[0]).toFixed(1)} s)` : fmtTime(c.duration)} · {c.muted ? "🔇 nutildyta" : c.audio === "speech" ? "🎙 kalba" : c.audio === "silent" ? "🔈 be kalbos" : "be garso"}</span>
                       {c.sound && <span style={{ color: "var(--honey)" }}>{c.sound.kind === "music" ? `🎵 ${c.sound.track}` : c.sound.kind === "file" ? `${c.sound.voice ? "🎙" : "🎵"} ${c.sound.name}` : `🎙 „${c.sound.text.slice(0, 40)}${c.sound.text.length > 40 ? "…" : ""}“`}</span>}
                     </div>
                     {(c.auto || c.ai_scene) && user.veo && (
                       <button className="btn small" onClick={() => aiScene(c)} disabled={!!job} title="Sukurti šios scenos vaizdą su AI">✨</button>
                     )}
                     {!c.image && <button className="btn small" onClick={() => setTrimming(c)} title="Karpyti">✂</button>}
+                    {!c.image && c.audio !== "none" && (
+                      <button className={"btn small" + (c.muted ? " accent" : "")} onClick={() => toggleMute(c)}
+                              title={c.muted ? "Įjungti kadro garsą" : "Nutildyti kadro garsus ir balsą"}
+                              aria-label={c.muted ? "Įjungti garsą" : "Nutildyti"}>{c.muted ? "🔇" : "🔊"}</button>
+                    )}
                     <button className={"btn small" + (c.sound ? " accent" : "")} onClick={() => setSounding(c)} title="Muzika ar įgarsinimas šiam kadrui" aria-label="Kadro garsas">🎵</button>
                     <button className="btn small ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Aukštyn">↑</button>
                     <button className="btn small ghost" onClick={() => move(i, 1)} disabled={i === proj.clips.length - 1} aria-label="Žemyn">↓</button>

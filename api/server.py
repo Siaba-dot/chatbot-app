@@ -3070,3 +3070,20 @@ def voiceover_upload_remove(pid: str, user=Depends(current_user)):
     proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     _save(user, proj)
     return _public(proj)
+
+
+
+# ---------- 🔇 kadro nutildymas ----------
+class MuteBody(BaseModel):
+    muted: bool = True
+
+
+@app.put("/api/projects/{pid}/clips/{cid}/mute")
+def mute_clip(pid: str, cid: str, body: MuteBody, user=Depends(current_user)):
+    """🔇 Nutildyti kadro garsus ir balso įrašą (vietoj jų – tyla; kadrui parinkta muzika / įgarsinimas lieka)."""
+    proj = _load(user, pid)
+    c = _clip(proj, cid)
+    c["muted"] = bool(body.muted)
+    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
+    _save(user, proj)
+    return _public(proj)

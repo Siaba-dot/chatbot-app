@@ -91,7 +91,7 @@ def plan(clips, music_path=None):
         if c.get("image") or not c.get("path"):
             continue
         dur = float(c["duration"])
-        if c.get("audio") == "speech":
+        if c.get("audio") == "speech" and not c.get("muted"):  # nutildytas kadras – kaip be kalbos
             sb = speech_bounds(c["path"])
             if sb:
                 a = max(0.0, sb[0] - SPEECH_PAD_IN)
