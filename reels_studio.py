@@ -1081,7 +1081,8 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
            color="Auksinė valanda", progress_bar="Viršuje", progress=None, effects=(), preview=False,
            subs_words=None, subs_look="modern", subs_ypos=0.72, hook_ypos=0.2, subs_size=1.0, text_size=1.0,
            music_blocks=None, voiceover=None, clip_gain=1.0, moment_at=None, moment_len=MOMENT_LEN, punch=False,
-           logo=None, end_card=None, bubbles=None, anims=None, subs_burn=False, subs_highlight="0AD6FF"):
+           logo=None, end_card=None, bubbles=None, anims=None, subs_burn=False, subs_highlight="0AD6FF",
+           status=None):
     """Reels apdaila ant sumontuoto video. Grąžina {"duration", "width", "height"}.
     voiceover – įgarsinimas (balso failas, galima ir video): skamba visu garsumu (sustiprintas, išvalytas),
     nuo pradžios, tuo pačiu tempu kaip vaizdas (speed); clip_gain – video klipų garso garsumas (0 – išjungtas); muzika patyli po balsu.
@@ -1170,7 +1171,16 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
                    if it["t"] / speed < duration - fxpack.LEN.get(it.get("kind"), 2.5) * 0.6]
             spins = [it for it in gfx if it["kind"] in fxpack.SPIN_KINDS][:3]
             if spins:  # 📱 / 🖼 3D efektai įdedami į patį vaizdą – spalvos, titrai ir kt. ant viršaus
-                path = fxpack.apply_spins(path, spins, os.path.join(tmp, "spins.mp4"), W, H, fps, tmp, speed)
+                def _spin_prog(k, n_):  # 3D efektai – ilgiausia dalis: eiga ir žinutė, kad nebūtų „sustojęs“
+                    if progress:
+                        progress(0.5 * k / max(1, n_))
+                    if status:
+                        status(f"Kuriu 3D efektus: {k} iš {n_}…" if k < n_ else "Baigiu video…")
+                path = fxpack.apply_spins(path, spins, os.path.join(tmp, "spins.mp4"), W, H, fps, tmp, speed,
+                                          on_progress=_spin_prog)
+                if progress:  # likusi dalis – galutinis kodavimas
+                    _p0 = progress
+                    progress = lambda p_: _p0(0.5 + 0.5 * p_)  # noqa: E731
                 sfx = [(t / speed, k) for t, k in fxpack.sfx_events(spins, speed)]
             for t, k in fx_list:  # glitch ir nespalvota akimirka – laiko lange (pastovus kadro dydis)
                 if k == "glitch":

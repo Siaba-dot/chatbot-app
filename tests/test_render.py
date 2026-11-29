@@ -136,3 +136,18 @@ def test_effect_sounds_heard_without_clip_audio(kind):
                        capture_output=True, text=True)
     peak = float(r.stderr.split("max_volume:")[1].split("dB")[0])
     assert peak > -25, f"efekto garsas per tylus arba jo nėra ({peak} dB)"
+
+
+def test_effects_report_progress_and_all_rendered():
+    """3D efektų piešimas praneša eigą (anksčiau kūrimas „sustodavo“ ~48 % be jokios žinios)."""
+    import fxpack
+    d = tempfile.mkdtemp()
+    src = os.path.join(d, "v.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=270x480:r=15:d=4",
+                    "-pix_fmt", "yuv420p", src], check=True)
+    items = [{"kind": "word3d", "t": 0.2, "text": "Labas"}, {"kind": "glass3d", "t": 2.0}]
+    log = []
+    out = fxpack.apply_spins(src, items, os.path.join(d, "o.mp4"), 270, 480, 15, d, 1.0,
+                             on_progress=lambda k, n: log.append((k, n)))
+    assert os.path.getsize(out) > 1000
+    assert log[0] == (0, 2) and log[-1] == (2, 2)

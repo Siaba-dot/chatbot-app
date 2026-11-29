@@ -893,17 +893,44 @@ def sfx_events(items, speed=1.0):
     return ev
 
 
-def apply_spins(path, items, out_path, W, H, fps, tmp, speed=1.0):
-    """Įdeda 3D efektus į video (prieš spalvas, titrus ir kt. – jie piešiami ant viršaus kaip įprasta)."""
-    rendered = []
-    for i, it in enumerate(items):
-        t = it["t"] * speed
-        clip = os.path.join(tmp, f"spin{i}.mp4")
-        if it["kind"] in accents.KINDS:  # ✨ 3D akcentas su savo vieta, dydžiu, spalva ir trukme
-            accents.render(path, t, it, clip, W, H, fps, float(it.get("dur") or LEN[it["kind"]]) * speed)
-        else:
-            render_spin(path, t, it["kind"], clip, W, H, fps, LEN[it["kind"]] * speed, it.get("text", ""))
-        rendered.append((t, clip))
+def _render_item(args):
+    """Vieno 3D efekto atkarpa (atskirame procese – keli efektai piešiami lygiagrečiai)."""
+    path, t, it, clip, W, H, fps, speed = args
+    if it["kind"] in accents.KINDS:  # ✨ 3D akcentas su savo vieta, dydžiu, spalva ir trukme
+        accents.render(path, t, it, clip, W, H, fps, float(it.get("dur") or LEN[it["kind"]]) * speed)
+    else:
+        render_spin(path, t, it["kind"], clip, W, H, fps, LEN[it["kind"]] * speed, it.get("text", ""))
+    return clip
+
+
+def apply_spins(path, items, out_path, W, H, fps, tmp, speed=1.0, on_progress=None):
+    """Įdeda 3D efektus į video (prieš spalvas, titrus ir kt. – jie piešiami ant viršaus kaip įprasta).
+    Efektai piešiami lygiagrečiai (keli procesoriaus branduoliai); on_progress(atlikta, iš viso) – eigai rodyti."""
+    jobs = [(path, it["t"] * speed, it, os.path.join(tmp, f"spin{i}.mp4"), W, H, fps, speed)
+            for i, it in enumerate(items)]
+    rendered = [(j[1], j[3]) for j in jobs]
+    if on_progress:
+        on_progress(0, len(jobs))
+    workers = min(len(jobs), max(1, (os.cpu_count() or 2) - 1))
+    done = 0
+    if workers > 1:
+        try:
+            import concurrent.futures as cf
+            import multiprocessing as mp
+            with cf.ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("spawn")) as ex:
+                for fut in cf.as_completed([ex.submit(_render_item, j) for j in jobs]):
+                    fut.result()
+                    done += 1
+                    if on_progress:
+                        on_progress(done, len(jobs))
+        except Exception:  # procesų paleisti nepavyko (ribota aplinka) – likę efektai piešiami po vieną
+            done = 0
+    if done < len(jobs):
+        for k, j in enumerate(jobs, 1):
+            if not os.path.exists(j[3]):
+                _render_item(j)
+            if on_progress:
+                on_progress(k, len(jobs))
     if not rendered:
         return path
     cmd = ["ffmpeg", "-y", "-v", "error", "-i", path]
@@ -1032,7 +1059,7 @@ def render_laptop(src, t, out_path, W, H, fps=30, dur=None):
     d = dur or LEN["laptop3d"]
     n = round(d * fps)
     W0, H0 = W, H
-    ss = 1.5 if W0 < 1000 else 1.25  # supersampling
+    ss = 1.5 if W0 < 1000 else 1.0  # supersampling (didelėje raiškoje kraštai ir taip lygūs – greičiau)
     W, H = round(W0 * ss) // 2 * 2, round(H0 * ss) // 2 * 2
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", src, "-t", f"{d:.3f}", "-vf",
                           f"scale={W0}:{H0}:force_original_aspect_ratio=increase,crop={W0}:{H0},fps={fps}",
@@ -1065,6 +1092,7 @@ def render_laptop(src, t, out_path, W, H, fps=30, dur=None):
     L = L / np.linalg.norm(L)
     alu = (186, 188, 194)
     prev = None
+    table_bg = None
     for i in range(n):
         fr0 = Image.frombytes("RGB", (W0, H0), frames[min(i, len(frames) - 1)])
         u = i / max(1, n - 1)
@@ -1125,15 +1153,20 @@ def render_laptop(src, t, out_path, W, H, fps=30, dur=None):
             f = dist / max(1.0, dist - v[2])
             return W / 2 + v[0] * f, H / 2 + v[1] * f
 
-        cv = bgc.copy()
-        # stalas (nejuda) ir kompiuterio šešėlis ant jo
-        tq = [proj(tr(p, still=True)) for p in ((-lw * 4.5, bt, -lh * 22), (lw * 4.5, bt, -lh * 22), (lw * 4.5, bt, lh * 6),
-                                                 (-lw * 4.5, bt, lh * 6))]
-        w_ = _warp(table, tq, W, H)
-        if w_:  # lengvas suliejimas – be raibulių tolumoje (ir kaip kameros gylio ryškumas)
-            cv.alpha_composite(w_[0].filter(ImageFilter.GaussianBlur(1.4 * ss)), (w_[1], w_[2]))
-        cv = Image.fromarray((np.asarray(cv.convert("RGB"), np.float32) * vign[..., None] * 1.06).clip(0, 255)
-                             .astype("uint8")).convert("RGBA")
+        # stalas (nejuda) – kai kamera nebejuda (atitolus), fonas nepiešiamas iš naujo kiekvienam kadrui
+        if morph >= 0.999 and table_bg is not None:
+            cv = table_bg.copy()
+        else:
+            cv = bgc.copy()
+            tq = [proj(tr(p, still=True)) for p in ((-lw * 4.5, bt, -lh * 22), (lw * 4.5, bt, -lh * 22),
+                                                     (lw * 4.5, bt, lh * 6), (-lw * 4.5, bt, lh * 6))]
+            w_ = _warp(table, tq, W, H)
+            if w_:  # lengvas suliejimas – be raibulių tolumoje (ir kaip kameros gylio ryškumas)
+                cv.alpha_composite(w_[0].filter(ImageFilter.GaussianBlur(max(1.9, 1.4 * ss))), (w_[1], w_[2]))
+            cv = Image.fromarray((np.asarray(cv.convert("RGB"), np.float32) * vign[..., None] * 1.06).clip(0, 255)
+                                 .astype("uint8")).convert("RGBA")
+            if morph >= 0.999:
+                table_bg = cv.copy()
         x0, x1 = -bw / 2, bw / 2
         zb, zf = -bt * 0.4, bd
         if morph > 0.05:

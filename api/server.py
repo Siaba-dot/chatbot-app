@@ -1955,7 +1955,7 @@ def _run_job(jid, user, pid, kind, quick, words):
         plan = cache.get("plan") if cache.get("sig") == sig else None
         fin = engine.build(prep, proj["settings"], out, d, client, words=words, quick=quick, broll=broll,
                            progress=lambda p: _job_update(jid, progress=round(base + p * share, 3)),
-                           logo=logo if os.path.exists(logo) else None, plan=plan)
+                           logo=logo if os.path.exists(logo) else None, plan=plan, status=say)
         plan = json.loads(json.dumps(fin.get("plan"), default=float))
         result = {"file": name, "duration": fin.get("duration"), "width": fin.get("width"),
                   "height": fin.get("height"), "plan_reused": plan is not None and bool(cache.get("plan"))
@@ -1986,7 +1986,7 @@ def _run_job(jid, user, pid, kind, quick, words):
                                                                  proj["settings"].get("fit", "fill"))
                     engine.build(dict(prep, src=src_f, format=f), st_f, os.path.join(d, f"reels_{tag}.mp4"), d,
                                  client, words=words, broll=broll, logo=logo if os.path.exists(logo) else None,
-                                 plan=plan_f,
+                                 plan=plan_f, status=lambda m, f=f: say(f"{f}: {m}"),
                                  progress=lambda p: _job_update(jid, progress=round(lo + share * (0.3 + p * 0.7), 3)))
                     w_, h_ = engine.FORMAT_SIZES.get(f, (1080, 1920))
                     entry = {"fmt": f, "file": f"reels_{tag}.mp4"}
