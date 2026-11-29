@@ -1084,7 +1084,7 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
            logo=None, end_card=None, bubbles=None, anims=None, subs_burn=False, subs_highlight="0AD6FF"):
     """Reels apdaila ant sumontuoto video. Grąžina {"duration", "width", "height"}.
     voiceover – įgarsinimas (balso failas, galima ir video): skamba visu garsumu (sustiprintas, išvalytas),
-    natūraliu greičiu nuo pradžios; clip_gain – video klipų garso garsumas (0 – išjungtas); muzika patyli po balsu.
+    nuo pradžios, tuo pačiu tempu kaip vaizdas (speed); clip_gain – video klipų garso garsumas (0 – išjungtas); muzika patyli po balsu.
     Jei įgarsinimas ilgesnis už video – paskutinis kadras prailginamas.
     Gradiento akcentui (GRADIENTS) metalas „įliejamas“ į kabliuką, CTA ir paryškintą titrų žodį
     (subs_words – sumontuoto video titrų žodžiai, subs_look – jų išvaizda)."""
@@ -1099,7 +1099,7 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
         moment_at = max(0.1, min(float(moment_at), lim - moment_len - 0.1))
     extend = 0.0
     if voiceover:
-        vo_dur = media_duration(voiceover)
+        vo_dur = media_duration(voiceover) / speed  # įgarsinimas greitėja kartu su vaizdu (tempas)
         if vo_dur + 0.3 > duration:
             extend = vo_dur + 0.3 - duration
             duration += extend
@@ -1335,7 +1335,8 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
             # įgarsinimas: nukerpam ūžesį, sumažinam triukšmą, suvienodinam garsumą (telefono įrašai būna tylūs)
             graph.append(f"[{k}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
                          f"highpass=f=80,afftdn=nr=12:nf=-40,loudnorm=I=-15:TP=-1.5:LRA=11,"
-                         f"aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                         + (f"atempo={speed:.4f}," if abs(speed - 1) > 0.001 else "")  # ⏱ tempas – ir balsui
+                         + f"aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
                          f"apad=whole_dur={total + 1:.3f},atrim=duration={total + 1:.3f}[vo]")
             speech.append("[vo]")
         voice = None

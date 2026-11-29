@@ -681,7 +681,7 @@ def photo_duration(clips, s, vo_path=None):
     videos = sum((sum(b - a for a, b in _segments(c)) if _segments(c) else c["duration"])
                  for c in clips if not c.get("image"))
     overlap = (len(clips) - 1) * video_editor.TRANSITION_DURATION if video_editor.TRANSITIONS.get(s["transition"]) else 0
-    need = vo * s["speed"] + 0.6 + overlap - videos  # vaizdas pagreitinamas, įgarsinimas – ne
+    need = vo + 0.6 + overlap - videos  # vaizdas ir įgarsinimas pagreitinami kartu (montažo laikas = balso laikas)
     return round(max(1.2, min(30.0, need / len(imgs))), 2)
 
 
@@ -1166,8 +1166,7 @@ def build(prep, settings, out_path, workdir, client=None, words=None, quick=Fals
             words = prep["analysis"]["words"] if words is None else words
             words = (marked(words, client) if s["key_words"]
                      else [(video_editor.plain(w), a, b) for w, a, b in words])
-            if vo:  # įgarsinimo titrai – galutinio video laiku; montaže jie pagreitinami kartu su vaizdu
-                words = [(w, a * s["speed"], b * s["speed"]) for w, a, b in words]
+            # įgarsinimo titrai – įgarsinimo laiku, o jis greitėja kartu su vaizdu, todėl montažo laikas sutampa
             bubble_list, anims = bubbles(words, s, client), anim_spec(
                 words, s, client, [sp[1] for sp in (prep.get("spans") or []) if sp][:-1])
         used_plan = {"words": [list(w) for w in words], "bubbles": [list(b) for b in bubble_list or []],
@@ -1175,8 +1174,9 @@ def build(prep, settings, out_path, workdir, client=None, words=None, quick=Fals
         src = prep["src"]
         if broll:
             prog(0.02)
+            # su įgarsinimu intarpų laikai – įgarsinimo laiku, o jis greitėja kartu su vaizdu (montažo laikas tas pats)
             src = overlay_broll(src, os.path.join(tmp, "broll.mkv"), broll,
-                                None if vo else prep["analysis"].get("keep"), s["speed"] if vo else 1.0)
+                                None if vo else prep["analysis"].get("keep"), 1.0)
         highlight = reels_studio._ass_color(reels_studio.accent_colors(s["accent"])[0])[4:]
         subs_y = reels_studio.SUBTITLE_POSITIONS.get(s["subs_pos"], 0.72)
         edited = os.path.join(tmp, "edited.mp4")
