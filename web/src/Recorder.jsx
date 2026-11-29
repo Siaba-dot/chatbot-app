@@ -22,7 +22,64 @@ function pickMime() {
 
 const RATIOS = { "9:16": 9 / 16, "16:9": 16 / 9, "1:1": 1, "4:5": 4 / 5 };
 
-export default function Recorder({ projectId, format = "9:16", fit = "fill", onFitChange, onClose, onRecorded, onVoice, voiceFirst = false }) {
+// Įklijuotas tekstas sutvarkomas: be tarpų eilučių galuose, ne daugiau kaip viena tuščia eilutė iš eilės
+export function tidyScript(t) {
+  return String(t || "").replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+// ✍️ Suflerio teksto laukelis su „📋 Įklijuoti“, „📄 Iš failo“ ir paruoštais projekto tekstais
+function ScriptEditor({ script, setScript, presets = [], rows = 6, setMsg }) {
+  const area = useRef(null);
+  const file = useRef(null);
+  function put(t) {
+    t = tidyScript(t);
+    if (!t) return;
+    if (script.trim() && !window.confirm("Pakeisti esamą tekstą įklijuotu?\n\nAtšaukti – pridėti įklijuotą tekstą gale.")) {
+      setScript(tidyScript(script + "\n\n" + t));
+    } else {
+      setScript(t);
+    }
+    setMsg && setMsg("Tekstas įklijuotas ✓");
+  }
+  async function paste() {
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error("no");
+      const t = await navigator.clipboard.readText();
+      if (!t.trim()) { setMsg && setMsg("Iškarpinė tuščia – pirmiausia nukopijuokite tekstą."); return; }
+      put(t);
+    } catch (e) {  // naršyklė neleidžia skaityti iškarpinės – įklijuojama ranka
+      if (area.current) area.current.focus();
+      setMsg && setMsg("Palaikykite pirštą laukelyje ir pasirinkite „Įklijuoti“ (kompiuteryje – Ctrl+V / ⌘+V).");
+    }
+  }
+  function fromFile(f) {
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => put(String(r.result || ""));
+    r.readAsText(f);
+  }
+  return (
+    <div className="field">
+      <label>Sufleris – jūsų tekstas (nebūtina)</label>
+      <textarea ref={area} className="input" rows={rows} value={script} onChange={e => setScript(e.target.value)}
+                onPaste={e => { const t = e.clipboardData && e.clipboardData.getData("text"); if (t) { e.preventDefault(); put(t); } }}
+                placeholder="Įrašykite arba įklijuokite, ką norite pasakyti. Filmuojant tekstas lėtai slinks virš kameros – skaitykite žiūrėdami į objektyvą." />
+      <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+        <button type="button" className="btn small accent" onClick={paste}>📋 Įklijuoti tekstą</button>
+        <button type="button" className="btn small" onClick={() => file.current && file.current.click()}>📄 Iš failo (.txt)</button>
+        <input ref={file} type="file" hidden accept=".txt,.md,text/plain" onChange={e => { fromFile(e.target.files[0]); e.target.value = ""; }} />
+        {presets.filter(p => p.text && p.text.trim() && p.text.trim() !== script.trim()).map(p => (
+          <button key={p.label} type="button" className="btn small ghost" onClick={() => put(p.text)}>↧ {p.label}</button>
+        ))}
+        {script.trim() && <button type="button" className="btn small ghost" onClick={() => setScript("")}>✕ Išvalyti</button>}
+      </div>
+      <div className="hint">{script.trim() ? `${script.trim().split(/\s+/).length} žodž. · ~${Math.round(script.trim().split(/\s+/).length / WPS)} s` : "Galite filmuoti ir be teksto."}</div>
+    </div>
+  );
+}
+
+export default function Recorder({ projectId, format = "9:16", fit = "fill", onFitChange, onClose, onRecorded, onVoice, voiceFirst = false,
+                                   presets = [] }) {
   const ratio = RATIOS[format] || 9 / 16;   // plotis / aukštis – kaip bus filmuojama
   const [stage, setStage] = useState("setup");       // setup | live | rec | review
   const [script, setScript] = useState(() => load("script_" + projectId, ""));
@@ -35,6 +92,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   const [paused, setPaused] = useState(false);
   const [blobUrl, setBlobUrl] = useState("");
   const [sending, setSending] = useState(false);
+  const [editing, setEditing] = useState(false);  // teksto keitimas įjungus kamerą (kamera neišjungiama)
 
   const video = useRef(null);
   const stream = useRef(null);
@@ -252,7 +310,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   }
 
   const mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-  const showPrompt = script.trim() && (stage === "live" || stage === "rec");
+  const showPrompt = script.trim() && !editing && (stage === "live" || stage === "rec");
 
   return (
     <div className="modal rec-modal">
@@ -265,12 +323,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
 
         {stage === "setup" && (
           <>
-            <div className="field">
-              <label>Sufleris – jūsų tekstas (nebūtina)</label>
-              <textarea className="input" rows={6} value={script} onChange={e => setScript(e.target.value)}
-                        placeholder="Įrašykite, ką norite pasakyti. Filmuojant tekstas lėtai slinks virš kameros – skaitykite žiūrėdami į objektyvą." />
-              <div className="hint">{script.trim() ? `${script.trim().split(/\s+/).length} žodž. · ~${Math.round(script.trim().split(/\s+/).length / WPS)} s` : "Galite filmuoti ir be teksto."}</div>
-            </div>
+            <ScriptEditor script={script} setScript={setScript} presets={presets} setMsg={setMsg} />
             <button className="btn gold block" onClick={() => openCamera()}>📷 Įjungti kamerą</button>
           </>
         )}
@@ -287,6 +340,12 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
               </div>
             )}
             {stage === "rec" && <div className="rec-dot">● {mm}</div>}
+          </div>
+        )}
+        {editing && stage === "live" && (
+          <div className="card" style={{ marginTop: 8, padding: 10 }}>
+            <ScriptEditor script={script} setScript={setScript} presets={presets} rows={5} setMsg={setMsg} />
+            <button type="button" className="btn gold block" onClick={() => { setEditing(false); off.current = 0; setMsg(""); }}>✓ Gerai – rodyti suflerį</button>
           </div>
         )}
 
@@ -318,10 +377,10 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
         <div className="row" style={{ marginTop: 8 }}>
           {stage === "live" && (
             <>
-              <button className="btn" onClick={() => { stopAll(); setStage("setup"); }}>✍️ Tekstas</button>
+              <button className="btn" onClick={() => setEditing(e => !e)}>{editing ? "✓ Tekstas" : "✍️ Tekstas / 📋 įklijuoti"}</button>
               <button className="btn" onClick={flip}>🔄 Kita kamera</button>
               <span className="spacer" />
-              <button className="btn gold" onClick={startRec}>● Pradėti filmuoti</button>
+              <button className="btn gold" onClick={() => { setEditing(false); startRec(); }}>● Pradėti filmuoti</button>
             </>
           )}
           {stage === "rec" && <button className="btn gold block" onClick={stopRec}>■ Baigti</button>}

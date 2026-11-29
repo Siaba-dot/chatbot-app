@@ -896,7 +896,8 @@ export default function Editor({ id, user }) {
                               onSaved={(p, k) => { setProj(p); setLines(null); setSaved(n => n + 1);
                                 setToast(k === "none" ? "Kadro garsas pašalintas" : k === "voice" ? "Kadro įgarsinimas paruoštas 🎙" : k === "upvoice" ? "Balso įrašas pridėtas 🎙" : k === "upmusic" ? "Jūsų muzika pridėta 🎵" : k === "file" ? "Garsumas išsaugotas" : "Kadrui parinkta muzika 🎵"); }} />}
       {recording && <Recorder projectId={id} format={s.format} fit={s.fit || "fill"} onFitChange={v => set({ fit: v })}
-        onClose={() => setRecording(false)} onRecorded={onRecorded} onVoice={onRecordedVoice} voiceFirst={recording === "voice"} />}
+        onClose={() => setRecording(false)} onRecorded={onRecorded} onVoice={onRecordedVoice} voiceFirst={recording === "voice"}
+        presets={[{ label: "Įgarsinimo tekstas", text: (s.voiceover || {}).text }, { label: "Titrų tekstas", text: s.subtitle_text }]} />}
     </div>
   );
 }
