@@ -155,3 +155,12 @@ def test_main_idea_mask_word_and_blinds_sound():
     kinds = [k for _, k in accents.sfx({"kind": "blinds3d"}, 1.0, 1.4)]
     assert kinds.count("rattle") == 2 and "whoosh" in kinds
     assert [k for _, k in accents.sfx({"kind": "blinds3d", "mode": "open"}, 0, 1.4)].count("rattle") == 1
+
+
+def test_accent_text_keeps_spaces_and_lithuanian_letters():
+    """Keli žodžiai nesulimpa (anksčiau „Kūrė istoriją“ -> „KŪRĖISTORIJA“), lietuviškos raidės išlieka."""
+    assert accents.clean_text("*kūrė*   istoriją!") == "KŪRĖ ISTORIJĄ!"
+    assert accents.split_lines("KŪRĖ ISTORIJĄ") == ["KŪRĖ", "ISTORIJĄ"]
+    assert accents.split_lines("NAUJIENA") == ["NAUJIENA"]
+    it = engine.clean_fx_item({"kind": "maskword", "t": 1, "text": "Mano didžioji kūrybos istorija"})
+    assert it["text"] == "Mano didžioji kūrybos istorija"

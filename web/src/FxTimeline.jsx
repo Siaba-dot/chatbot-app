@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { api, fileUrl, waitJob } from "./api.js";
-import { AccentEditor } from "./Accents3D.jsx";
+import { AccentEditor, TEXT_KINDS } from "./Accents3D.jsx";
 
 // 🎯 Efektai laiko juostoje: vartotojas pasirenka efektą ir vietą peržiūroje, pamato trumpą peržiūrą ir tik tada
 // pritaiko. Kiekvieną efektą galima pašalinti atskirai.
@@ -93,6 +93,15 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
                 )}
                 <button type="button" className="btn small ghost danger" onClick={() => remove(it)}>✕ Pašalinti</button>
               </div>
+              {TEXT_KINDS.includes(it.kind) && editing !== it.id && (
+                <label className="row" style={{ gap: 6, margin: "4px 0 2px", alignItems: "center" }}>
+                  <span className="hint">Žodis:</span>
+                  <input className="input" maxLength={28} defaultValue={it.text || ""} style={{ maxWidth: 240 }}
+                         onBlur={e => { const v = e.target.value.trim(); if (v !== (it.text || "")) set({ fx_items: items.map(x => (x.id === it.id ? { ...x, text: v } : x)) }); }}
+                         onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+                  <span className="hint">pataisę – ▶ Peržiūra</span>
+                </label>
+              )}
               {editing === it.id && (
                 <AccentEditor id={id} item={it} acc={acc} previewSrc={previewSrc} setError={setError}
                   onCancel={() => setEditing(null)}

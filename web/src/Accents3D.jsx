@@ -8,6 +8,9 @@ const CAT_LABEL = { word: "🔠 Pabrėžtas žodis", detail: "➡️ Rodoma deta
 const ANCHOR = { arrow3d: 0.5, ring3d: 0.15, card3d: 0.12, glass3d: 0.35, flip3d: 0.12, blocks3d: 0.1, word3d: 0.06,
   maskword: 0.13, blinds3d: 0.5 };
 
+// akcentai su užrašu – žodį galima pataisyti ranka (kaip titrus), keli žodžiai rodomi dviem eilutėmis
+export const TEXT_KINDS = ["word3d", "maskword", "card3d"];
+
 export async function previewItem(id, item, onJob) {
   const j = await api(`/projects/${id}/fx_preview`, { method: "POST", body: { kind: item.kind, t: +item.t, item } });
   onJob && onJob(j);
@@ -77,9 +80,9 @@ export function AccentEditor({ id, item, acc, previewSrc, onSave, onCancel, setE
               <option value="open">Tik atsiveria</option>
             </select></label>
         )}
-        {(it.kind === "word3d" || it.kind === "card3d" || it.kind === "maskword") && (
+        {TEXT_KINDS.includes(it.kind) && (
           <label className="hint">Tekstas
-            <input className="input" maxLength={20} value={it.text || ""} style={{ width: 140, display: "block" }}
+            <input className="input" maxLength={28} value={it.text || ""} style={{ width: 200, display: "block" }}
                    onChange={e => upd({ text: e.target.value })} /></label>
         )}
       </div>
@@ -169,6 +172,13 @@ export default function Accents3D({ id, opts, s, set, hasPreview, previewSrc, se
         <div key={sg.id} className="card" style={{ marginTop: 8, padding: 10 }}>
           <div><b>{CAT_LABEL[acc.category[sg.kind]] || ""}</b> · {acc.kinds[sg.kind]} · nuo {sg.t} s</div>
           <div className="hint">{sg.why}</div>
+          {TEXT_KINDS.includes(sg.kind) && (
+            <label className="row" style={{ gap: 6, marginTop: 6, alignItems: "center" }}>
+              <span className="hint">Žodis:</span>
+              <input className="input" maxLength={28} value={sg.text || ""} style={{ maxWidth: 240 }}
+                     onChange={e => replace(sg, { ...sg, text: e.target.value })} />
+            </label>
+          )}
           {editing === sg.id ? (
             <AccentEditor id={id} item={sg} acc={acc} previewSrc={previewSrc} setError={setError}
               onCancel={() => setEditing(null)} onSave={it => { replace(sg, it); setEditing(null); }} />
