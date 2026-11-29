@@ -966,7 +966,7 @@ def apply_spins(path, items, out_path, W, H, fps, tmp, speed=1.0, on_progress=No
         last = f"o{k}"
     amap, acodec = ["-map", "0:a?"], ["-c:a", "copy"]  # garsas nekeičiamas; efektų garsai įmaišomi apdailoje
     cmd += ["-filter_complex", ";".join(chain), "-map", f"[{last}]", *amap, "-c:v", "libx264", "-preset",
-            "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", *acodec, out_path]
+            "ultrafast", "-crf", "14", "-pix_fmt", "yuv420p", *acodec, out_path]  # tarpinis failas – greitai
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("Nepavyko įdėti 3D efekto: " + r.stderr[-300:])

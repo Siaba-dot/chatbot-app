@@ -70,8 +70,13 @@ def test_render_job_all_formats(client, make_user, media):
     st = wait_job(client, h, client.post(f"/api/projects/{pid}/render", json={"quick": False}, headers=h).json(),
                   timeout=400)
     assert st["status"] == "done", st
-    fmts = {f["fmt"] for f in st["result"]["formats"]}
-    assert fmts == {"9:16", "16:9", "4:5"}
+    assert {f["fmt"] for f in st["result"]["formats"]} == {"9:16"}        # pagrindinis – iš karto
+    assert set(st["result"]["formats_pending"]) == {"16:9", "4:5"}         # kiti – fone, po jo
+    fj = wait_job(client, h, {"id": st["result"]["formats_job"]}, timeout=600)
+    assert fj["status"] == "done", fj
+    out = client.get(f"/api/projects/{pid}", headers=h).json()["outputs"]["final"]
+    fmts = {f["fmt"] for f in out["formats"]}
+    assert fmts == {"9:16", "16:9", "4:5"} and not out["formats_pending"]
     assert client.get(f"/api/projects/{pid}/files/visi_formatai.zip", headers=h).status_code == 200
 
 

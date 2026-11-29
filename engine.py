@@ -1201,7 +1201,8 @@ def build(prep, settings, out_path, workdir, client=None, words=None, quick=Fals
             denoise=s["denoise"], loudnorm=True, subtitle_style="modern", highlight=highlight,  # garsas kaip galutiniame
             subtitle_look=s["look"], ypos=subs_y, subtitle_size=s["subs_size"] / 100,
             progress=lambda p: prog(p * 0.6), max_side=640 if quick else 1920,
-            preset="ultrafast" if quick else "veryfast", crf=30 if quick else 20)
+            # tarpinis failas (galutinė kokybė – apdailoje): greičiausias koduotojas, bet aukšta kokybė
+            preset="ultrafast", crf=30 if quick else 15)
         lib = reels_studio.music_library()
         music = music_file or (lib[s["music"]]["path"] if s["music"] in lib else None)
         fin = reels_studio.finish(

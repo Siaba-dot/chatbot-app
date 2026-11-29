@@ -1944,7 +1944,7 @@ def _run_job(jid, user, pid, kind, quick, words):
             say("Dedu intarpus…")
         extra = [] if quick or not proj["settings"].get("all_formats", True) else \
             engine.extra_formats(proj["settings"]["format"])
-        share = (1 - base) / (1 + len(extra))  # pagrindinis + kiti formatai
+        share = 1 - base  # kiti formatai kuriami po to, atskiru darbu – pagrindinis video atiduodamas iš karto
         # tas pats planas (titrų žodžiai, animacijos, efektai) kaip peržiūroje, jei niekas nepasikeitė –
         # galutinis video tada sutampa su tuo, ką vartotojas matė ir girdėjo
         sig = hashlib.sha1(json.dumps([proj["settings"], words, [(c["id"], c.get("trim"), c.get("sound"))
@@ -1971,39 +1971,23 @@ def _run_job(jid, user, pid, kind, quick, words):
             result["caption"] = engine.caption(prep, proj["settings"], client)
             main = proj["settings"]["format"]
             result["formats"] = [{"fmt": main, "file": name, "cover": result.get("cover")}]
-            for i, f in enumerate(extra):  # 📐 tas pats video kitais formatais
-                say(f"Kuriu {f} formatą…")
-                tag = f.replace(":", "x")
-                lo = base + share * (1 + i)
-                try:
-                    src_f = engine.source_for_format(proj["clips"], proj["settings"], d, f, vo_path,
-                                                     lambda p: _job_update(jid, progress=round(lo + p * share * 0.3, 3)))
-                    st_f = dict(proj["settings"], format=f, fx_items=engine.remap_xy(
-                        proj["settings"].get("fx_items"), main, f, proj["settings"].get("fit", "fill")))
-                    plan_f = json.loads(json.dumps(plan)) if plan else None
-                    if plan_f and plan_f.get("anims") and plan_f["anims"].get("gfx"):
-                        plan_f["anims"]["gfx"] = engine.remap_xy(plan_f["anims"]["gfx"], main, f,
-                                                                 proj["settings"].get("fit", "fill"))
-                    engine.build(dict(prep, src=src_f, format=f), st_f, os.path.join(d, f"reels_{tag}.mp4"), d,
-                                 client, words=words, broll=broll, logo=logo if os.path.exists(logo) else None,
-                                 plan=plan_f, status=lambda m, f=f: say(f"{f}: {m}"),
-                                 progress=lambda p: _job_update(jid, progress=round(lo + share * (0.3 + p * 0.7), 3)))
-                    w_, h_ = engine.FORMAT_SIZES.get(f, (1080, 1920))
-                    entry = {"fmt": f, "file": f"reels_{tag}.mp4"}
-                    try:
-                        engine.cover(src_f, os.path.join(d, f"cover_{tag}.jpg"), st_f, width=w_, height=h_)
-                        entry["cover"] = f"cover_{tag}.jpg"
-                    except Exception:
-                        traceback.print_exc()
-                    result["formats"].append(entry)
-                    if os.path.exists(src_f) and src_f != prep["src"]:
-                        os.unlink(src_f)
-                except Exception:
-                    traceback.print_exc()  # papildomas formatas nepavyko – pagrindinis video vis tiek paruoštas
+        at = time.time()
+        if not quick and extra:  # 📐 kiti formatai – fone, po pagrindinio (jį galima atsisiųsti iš karto)
+            fjid = uuid.uuid4().hex[:12]
+            with _jobs_lock:
+                _jobs[fjid] = {"id": fjid, "user": user["username"], "project": pid, "kind": "formats",
+                               "status": "running", "progress": 0.0, "message": "Kuriu kitus formatus…",
+                               "created": time.time(), "result": None}
+            result["formats_job"] = fjid
+            result["formats_pending"] = list(extra)
         proj = _load(user, pid)
-        proj["outputs"][("preview" if quick else "final")] = dict(result, at=time.time())
+        proj["outputs"][("preview" if quick else "final")] = dict(result, at=at)
         proj["plan_cache"] = {"sig": sig, "plan": plan}
         _save(user, proj)
+        if not quick and extra:
+            ctx = dict(prep=prep, d=d, vo_path=vo_path, client=client, words=words, broll=broll,
+                       logo=logo if os.path.exists(logo) else None, plan=plan, main=main, at=at)
+            _pool.submit(_run_extra_formats, fjid, user, pid, list(extra), ctx)
         if jid in _cancelled:
             raise JobCancelled()
         _job_update(jid, status="done", progress=1.0, message="Paruošta ✅", result=result)
@@ -2121,16 +2105,79 @@ def render(pid: str, body: RenderBody, user=Depends(current_user)):
     return _start(user, pid, "render", body.quick, words)
 
 
+def _run_extra_formats(jid, user, pid, extra, ctx):
+    """📐 Tas pats video kitais formatais (16:9, 4:5) – po pagrindinio, kad jo nereikėtų laukti."""
+    say = lambda m: _job_update(jid, message=m)  # noqa: E731
+    done_n = 0
+    try:
+        proj = _load(user, pid)
+        prep, d, main = ctx["prep"], ctx["d"], ctx["main"]
+        for i, f in enumerate(extra):
+            if jid in _cancelled:
+                raise JobCancelled()
+            say(f"Kuriu {f} formatą…")
+            tag = f.replace(":", "x")
+            lo, share = i / len(extra), 1 / len(extra)
+            try:
+                src_f = engine.source_for_format(proj["clips"], proj["settings"], d, f, ctx["vo_path"],
+                                                 lambda p: _job_update(jid, progress=round(lo + p * share * 0.3, 3)))
+                st_f = dict(proj["settings"], format=f, fx_items=engine.remap_xy(
+                    proj["settings"].get("fx_items"), main, f, proj["settings"].get("fit", "fill")))
+                plan_f = json.loads(json.dumps(ctx["plan"])) if ctx["plan"] else None
+                if plan_f and plan_f.get("anims") and plan_f["anims"].get("gfx"):
+                    plan_f["anims"]["gfx"] = engine.remap_xy(plan_f["anims"]["gfx"], main, f,
+                                                             proj["settings"].get("fit", "fill"))
+                engine.build(dict(prep, src=src_f, format=f), st_f, os.path.join(d, f"reels_{tag}.mp4"), d,
+                             ctx["client"], words=ctx["words"], broll=ctx["broll"], logo=ctx["logo"],
+                             plan=plan_f, status=lambda m, f=f: say(f"{f}: {m}"),
+                             progress=lambda p: _job_update(jid, progress=round(lo + share * (0.3 + p * 0.7), 3)))
+                w_, h_ = engine.FORMAT_SIZES.get(f, (1080, 1920))
+                entry = {"fmt": f, "file": f"reels_{tag}.mp4"}
+                try:
+                    engine.cover(src_f, os.path.join(d, f"cover_{tag}.jpg"), st_f, width=w_, height=h_)
+                    entry["cover"] = f"cover_{tag}.jpg"
+                except Exception:
+                    traceback.print_exc()
+                if os.path.exists(src_f) and src_f != prep["src"]:
+                    os.unlink(src_f)
+                proj = _load(user, pid)
+                fin_ = proj["outputs"].get("final") or {}
+                if fin_.get("at") != ctx["at"]:  # tuo metu sukurtas naujas video – šie formatai nebeaktualūs
+                    raise JobCancelled()
+                fin_["formats"] = [x for x in fin_.get("formats", []) if x.get("fmt") != f] + [entry]
+                fin_["formats_pending"] = [x for x in fin_.get("formats_pending", []) if x != f]
+                _save(user, proj)
+                done_n += 1
+            except JobCancelled:
+                raise
+            except Exception:
+                traceback.print_exc()  # papildomas formatas nepavyko – pagrindinis video vis tiek paruoštas
+        proj = _load(user, pid)
+        fin_ = proj["outputs"].get("final") or {}
+        if fin_.get("at") == ctx["at"]:
+            fin_["formats_pending"] = []
+            _save(user, proj)
+        _job_update(jid, status="done", progress=1.0, message=f"Paruošta: {done_n} iš {len(extra)} formatų ✅",
+                    result={"done": done_n})
+    except JobCancelled:
+        _finish_cancelled(jid)
+    except Exception as e:
+        traceback.print_exc()
+        _job_update(jid, status="error", message=str(e)[:300])
+
+
 def _start(user, pid, kind, quick, words, runner=None):
     _load(user, pid)
     with _jobs_lock:  # ankstesnis to paties projekto darbas nebereikalingas – stabdomas (kad nesikauptų eilė)
         for j in _jobs.values():
-            if j["user"] == user["username"] and j["project"] == pid and j["kind"] in ("render", "prepare", "auto") \
+            stop_kinds = ("render", "prepare", "auto") + (("formats",) if kind == "render" and not quick else ())
+            if j["user"] == user["username"] and j["project"] == pid and j["kind"] in stop_kinds \
                     and j["status"] in ("queued", "running"):
                 _cancelled.add(j["id"])
                 if j["status"] == "queued":
                     j.update(status="cancelled", message="Sustabdyta")
         busy = [j for j in _jobs.values() if j["user"] == user["username"] and j["status"] in ("queued", "running")
+                and j["kind"] != "formats"  # kitų formatų kūrimas fone netrukdo kurti kito video
                 and j["id"] not in _cancelled]
         if len(busy) >= 2:
             raise HTTPException(429, "Palaukite, kol baigsis ankstesnis video (arba sustabdykite jį)")
