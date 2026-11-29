@@ -83,3 +83,31 @@ def test_projects_list_and_rename(client, make_user):
     assert r.json()["title"] == "Pervadintas"
     assert any(p["id"] == pid for p in client.get("/api/projects", headers=h).json())
     assert os.path.isdir(os.path.join(os.environ["REELS_DATA_DIR"], "projects"))
+
+
+def test_mute_clip_silences_its_sound(client, make_user, media):
+    """🔇 Nutildytas kadras – be savo garsų ir balso; vėl įjungus – garsas grįžta."""
+    import subprocess
+    import tempfile
+    from conftest import new_project, upload, wait_job
+    _, h = make_user("basic")
+    pid = new_project(client, h)
+    p = upload(client, h, pid, media["portrait"])
+    cid = p["clips"][0]["id"]
+    client.put(f"/api/projects/{pid}/settings", json={"settings": {"subtitles": False, "music": None}}, headers=h)
+
+    def peak():
+        st = wait_job(client, h, client.post(f"/api/projects/{pid}/render", json={"quick": True}, headers=h).json(), 300)
+        assert st["status"] == "done", st
+        data = client.get(f"/api/projects/{pid}/files/preview.mp4", headers=h).content
+        path = os.path.join(tempfile.mkdtemp(), "p.mp4")
+        open(path, "wb").write(data)
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-i", path, "-af", "volumedetect", "-f", "null", "-"],
+                           capture_output=True, text=True)
+        return float(r.stderr.split("max_volume:")[1].split("dB")[0]) if "max_volume" in r.stderr else -120.0
+
+    r = client.put(f"/api/projects/{pid}/clips/{cid}/mute", json={"muted": True}, headers=h)
+    assert r.status_code == 200 and r.json()["clips"][0]["muted"] is True
+    assert peak() < -60                                                 # tyla
+    client.put(f"/api/projects/{pid}/clips/{cid}/mute", json={"muted": False}, headers=h)
+    assert peak() > -30                                                 # garsas grįžo

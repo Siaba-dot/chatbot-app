@@ -718,12 +718,21 @@ def _clip_src(c, s, image_duration):
     (garsas prasideda ten, kur prasideda apkarpyta kadro dalis). Grąžina (kelias, nuotrauka?)."""
     snd_file = clip_sound_file(c, s)
     if not snd_file:
+        if c.get("muted") and not c.get("image"):  # 🔇 kadras nutildytas – kopija be garso (vietoj jo – tyla)
+            out = f"{c['path']}.mute.mkv"
+            if not os.path.exists(out):
+                tmp = out + ".part.mkv"
+                r = _ffmpeg(["-i", c["path"], "-map", "0:v:0", "-c:v", "copy", "-an", tmp])
+                if r.returncode != 0 or not os.path.exists(tmp):
+                    raise RuntimeError("Nepavyko nutildyti kadro: " + (r.stderr or "")[-300:])
+                os.replace(tmp, out)
+            return out, False
         return c["path"], c.get("image")
     snd = c["sound"]
     vol = max(0, min(200, int(snd.get("volume", 100)))) / 100
-    orig = max(0, min(200, int(snd.get("orig", 100)))) / 100
+    orig = 0.0 if c.get("muted") else max(0, min(200, int(snd.get("orig", 100)))) / 100
     voice = snd["kind"] == "voice" or (snd["kind"] == "file" and snd.get("voice"))
-    key = hashlib.sha1(json.dumps([c["path"], snd_file, vol, orig, image_duration, c.get("trim")],
+    key = hashlib.sha1(json.dumps([c["path"], snd_file, vol, orig, image_duration, c.get("trim"), bool(c.get("muted"))],
                                   sort_keys=True).encode()).hexdigest()[:10]
     out = f"{c['path']}.snd{key}.mkv"
     if os.path.exists(out):
@@ -802,7 +811,7 @@ def prepare(clips, settings, workdir, client=None, status=None, progress=None, v
                                            progress=lambda p: prog(p * 0.5), image_duration=image_duration,
                                            segments=[_segments(c) for c in clips], transition=s["transition"],
                                            fill=s["fit"] == "fill", jcut=JCUT if s["jcut"] else 0.0)
-    protect = [sp for sp, c in zip(spans, clips) if c["audio"] != "speech" or clip_sound_file(c, s)]
+    protect = [sp for sp, c in zip(spans, clips) if c["audio"] != "speech" or c.get("muted") or clip_sound_file(c, s)]
     say("Ieškau pauzių ir atpažįstu kalbą…")
     analysis = video_editor.analyze(src, remove_silence=s["remove_silence"] and not vo_path,
                                     subtitles=s["subtitles"] and not vo_path,
