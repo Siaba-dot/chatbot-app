@@ -588,19 +588,32 @@ def _blocks(it, W, H, frames, n, fps):
     return draw
 
 
-def clean_text(text, limit=24):
-    """Užrašas akcentui: be titrų žymių ir keistų ženklų, TARPAI IŠLIEKA (keli žodžiai nesulimpa), didžiosios."""
+def clean_text(text, limit=40):
+    """Užrašas akcentui: be titrų žymių ir keistų ženklų, TARPAI IŠLIEKA (keli žodžiai nesulimpa), didžiosios.
+    Per ilgas užrašas trumpinamas tik ties žodžio riba – žodis niekada nenukerpamas per vidurį."""
     t = re.sub(r"[^\w%€$+\-.,!? ]", "", str(text or "").replace(video_editor.KEY_MARK, ""))
-    return re.sub(r"\s+", " ", t).strip().upper()[:limit].strip()
+    t = re.sub(r"\s+", " ", t).strip().upper()
+    if len(t) <= limit:
+        return t
+    cut = t[:limit + 1].rsplit(" ", 1)[0].strip()
+    return cut if cut else t[:limit]
 
 
-def split_lines(text):
-    """Keli žodžiai – dvi eilutės, kuo panašesnio ilgio (didžiulis užrašas telpa ir lieka įskaitomas)."""
+def split_lines(text, max_lines=3):
+    """Keli žodžiai – 2 eilutės, ilgas užrašas (> 16 ženklų) – 3, kuo panašesnio ilgio (didelis užrašas telpa
+    kadre ir lieka įskaitomas)."""
     w = text.split(" ")
     if len(w) < 2:
         return [text]
-    best = min(range(1, len(w)), key=lambda i: abs(len(" ".join(w[:i])) - len(" ".join(w[i:]))))
-    return [" ".join(w[:best]), " ".join(w[best:])]
+    n = 3 if (len(text) > 16 and len(w) >= 3 and max_lines >= 3) else 2
+    best, best_score = None, None
+    import itertools
+    for cuts in itertools.combinations(range(1, len(w)), n - 1):
+        parts = [" ".join(w[a:b]) for a, b in zip((0,) + cuts, cuts + (len(w),))]
+        score = max(len(p) for p in parts)
+        if best_score is None or score < best_score:
+            best, best_score = parts, score
+    return best
 
 
 def _maskword(it, W, H, frames, n, fps):
@@ -608,7 +621,7 @@ def _maskword(it, W, H, frames, n, fps):
     artėja), tada kamera „įlenda“ į raidę ir video atsiveria per visą kadrą. Raidžių kraštuose – vidinis šešėlis."""
     import cv2
     size = float(it.get("size") or 1.0)
-    text = clean_text(it.get("text"), 24) or "WOW"
+    text = clean_text(it.get("text"), 40) or "WOW"
     X, Y = float(it.get("x", 0.5)) * W, float(it.get("y", 0.45)) * H
     lines = split_lines(text)
     fs = int(H * 0.2)
@@ -616,19 +629,24 @@ def _maskword(it, W, H, frames, n, fps):
     gap = fs * 0.06
     boxes = [font.getbbox(ln) for ln in lines]
     tw = max(r - l for l, t, r, b in boxes)
-    th = sum(b - t for l, t, r, b in boxes) + gap * (len(lines) - 1)
-    k = min(W * 0.88 * size / tw, H * (0.32 if len(lines) == 1 else 0.44) * size / th)
+    _, rt, _, rb = font.getbbox("ŽĖĄĮ")
+    th = (rb - rt) * len(lines) + gap * (len(lines) - 1)
+    # paraštės kraštuose (ir lietuviškų raidžių uodegėlėms „Į“, „Ą“) – užrašas visada telpa kadre
+    k = min(W * 0.8 * size / tw, H * {1: 0.3, 2: 0.42, 3: 0.5}[len(lines)] * size / th)
     fs = max(10, int(fs * k))
     font = ImageFont.truetype(FONT_TALL, fs)
     gap = fs * 0.06
     boxes = [font.getbbox(ln) for ln in lines]
-    th = sum(b - t for l, t, r, b in boxes) + gap * (len(lines) - 1)
+    # vienodas eilučių aukštis (nuo didžiųjų raidžių viršaus iki „Į/Ą“ uodegėlių) – tolygūs tarpai
+    _, rt, _, rb = font.getbbox("ŽĖĄĮ")
+    lh = rb - rt
+    th = lh * len(lines) + gap * (len(lines) - 1)
     base = Image.new("L", (W, H), 0)
     bd = ImageDraw.Draw(base)
     y0 = Y - th / 2
     for ln, (l, t, r, b) in zip(lines, boxes):  # kiekviena eilutė – per vidurį
-        bd.text((X - (r - l) / 2 - l, y0 - t), ln, font=font, fill=255)
-        y0 += (b - t) + gap
+        bd.text((X - (r - l) / 2 - l, y0 - rt), ln, font=font, fill=255)
+        y0 += lh + gap
     # artėjimo taškas – giliausiai raidės viduje (kad priartinus ekraną užpildytų video, o ne fonas)
     dist = cv2.distanceTransform((np.asarray(base) > 128).astype("uint8"), cv2.DIST_L2, 5)
     py, px = np.unravel_index(int(np.argmax(dist)), dist.shape)

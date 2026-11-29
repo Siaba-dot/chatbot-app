@@ -1055,7 +1055,7 @@ def clean_fx_item(it, n=0):
     if re.fullmatch(r"#[0-9A-Fa-f]{6}", str(it.get("color") or "")):
         out["color"] = it["color"]
     if it.get("text"):
-        out["text"] = str(it["text"])[:30]
+        out["text"] = str(it["text"])[:40]
     if it.get("dir") in ("left", "right", "up", "down"):
         out["dir"] = it["dir"]
     if it.get("mode") in ("open", "both"):

@@ -82,7 +82,7 @@ export function AccentEditor({ id, item, acc, previewSrc, onSave, onCancel, setE
         )}
         {TEXT_KINDS.includes(it.kind) && (
           <label className="hint">Tekstas
-            <input className="input" maxLength={28} value={it.text || ""} style={{ width: 200, display: "block" }}
+            <input className="input" maxLength={40} value={it.text || ""} style={{ width: 200, display: "block" }}
                    onChange={e => upd({ text: e.target.value })} /></label>
         )}
       </div>
@@ -175,7 +175,7 @@ export default function Accents3D({ id, opts, s, set, hasPreview, previewSrc, se
           {TEXT_KINDS.includes(sg.kind) && (
             <label className="row" style={{ gap: 6, marginTop: 6, alignItems: "center" }}>
               <span className="hint">Žodis:</span>
-              <input className="input" maxLength={28} value={sg.text || ""} style={{ maxWidth: 240 }}
+              <input className="input" maxLength={40} value={sg.text || ""} style={{ maxWidth: 240 }}
                      onChange={e => replace(sg, { ...sg, text: e.target.value })} />
             </label>
           )}

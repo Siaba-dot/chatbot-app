@@ -181,3 +181,14 @@ def test_suggest_prepares_itself_and_always_offers_something(client, make_user, 
     st = wait_job(client, h, client.post(f"/api/projects/{pid}/accents/suggest", headers=h).json(), 300)
     assert st["status"] == "done", st
     assert st["result"]["suggestions"], "turi būti bent vienas pasiūlymas"
+
+
+def test_long_mask_text_not_cut_mid_word_and_three_lines():
+    """Ilgas užrašas netrumpinamas per žodį (anksčiau „…ĮTIKINAMAI KL“), ilgas – trimis eilutėmis."""
+    t = accents.clean_text("Gražiai ir įtikinamai kalbėti")
+    assert t == "GRAŽIAI IR ĮTIKINAMAI KALBĖTI"
+    assert accents.split_lines(t) == ["GRAŽIAI IR", "ĮTIKINAMAI", "KALBĖTI"]
+    long_ = accents.clean_text("Labai labai ilgas sakinys kuris netelpa į keturiasdešimt ženklų ribą")
+    assert len(long_) <= 40 and not long_.endswith(" ") and "KETURIASDEŠ" not in long_.split()[-1][:-1]
+    assert all(w in "LABAI LABAI ILGAS SAKINYS KURIS NETELPA Į KETURIASDEŠIMT ŽENKLŲ RIBĄ".split()
+               for w in long_.split())

@@ -96,7 +96,7 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
               {TEXT_KINDS.includes(it.kind) && editing !== it.id && (
                 <label className="row" style={{ gap: 6, margin: "4px 0 2px", alignItems: "center" }}>
                   <span className="hint">Žodis:</span>
-                  <input className="input" maxLength={28} defaultValue={it.text || ""} style={{ maxWidth: 240 }}
+                  <input className="input" maxLength={40} defaultValue={it.text || ""} style={{ maxWidth: 240 }}
                          onBlur={e => { const v = e.target.value.trim(); if (v !== (it.text || "")) set({ fx_items: items.map(x => (x.id === it.id ? { ...x, text: v } : x)) }); }}
                          onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} />
                   <span className="hint">pataisę – ▶ Peržiūra</span>
