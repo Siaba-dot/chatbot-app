@@ -30,8 +30,13 @@ def test_suggestions_follow_content_moments():
     for s in sugs:  # kiekvienos grupės pirmasis pasiūlymas
         cats.setdefault(s["cat"], s)
     assert set(cats) == {"word", "detail", "reveal"}, sugs
-    w = cats["word"]
+    w = next(s for s in sugs if s["kind"] == "word3d")
     assert w["text"] == "-30%" and abs(w["t"] - (0.6 - 0.08)) < 0.02          # iškyla, kai ištariamas
+    mw = [s for s in sugs if s["kind"] == "maskword"]                          # pagrindinė mintis – žodis, ne skaičius
+    assert len(mw) <= 1 and all(not any(ch.isdigit() for ch in s["text"]) for s in mw)
+    for s in mw:
+        a = next(a for x, a, _ in WORDS if s["text"].lower() in x.lower())
+        assert abs(s["t"] - (a - 0.25)) < 0.02
     d = cats["detail"]
     hit = d["t"] + accents.HIT_AT[d["kind"]] * d["dur"]
     assert abs(hit - 3.0) < 0.05                                               # pasiekia detalę, kai ji rodoma
@@ -138,3 +143,15 @@ def test_accents_full_path(client, make_user, media):
         assert fa and fb
         diff = np.abs(np.frombuffer(fa, np.uint8).astype(int) - np.frombuffer(fb, np.uint8).astype(int)).mean()
         assert diff < 22, (s_["kind"], diff)
+
+
+def test_main_idea_mask_word_and_blinds_sound():
+    words = [("Mūsų", 0.5, 0.8), ("didžiausia", 0.85, 1.4), ("naujiena", 1.45, 2.0), ("–", 2.0, 2.05),
+             ("transformacija.", 2.1, 3.0), ("Ateikite", 6.0, 6.5), ("pasižiūrėti", 6.6, 7.2)]
+    prep = {"analysis": {"words": words, "info": {"duration": 9.0}}, "spans": [[0.0, 9.0]]}
+    sugs = accents.suggest(prep, {"speed": 1.0, "subs_pos": "Žemiau", "accent": "Auksas"}, "x", None)
+    mw = [s for s in sugs if s["kind"] == "maskword"]
+    assert mw and mw[0]["text"] and not any(ch.isdigit() for ch in mw[0]["text"])
+    kinds = [k for _, k in accents.sfx({"kind": "blinds3d"}, 1.0, 1.4)]
+    assert kinds.count("rattle") == 2 and "whoosh" in kinds
+    assert [k for _, k in accents.sfx({"kind": "blinds3d", "mode": "open"}, 0, 1.4)].count("rattle") == 1

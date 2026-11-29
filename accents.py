@@ -26,15 +26,20 @@ import video_editor
 KINDS = {
     "word3d": "🔠 Tūrinis žodis", "arrow3d": "➡️ 3D rodyklė", "ring3d": "⭕ 3D žiedas", "card3d": "🪧 3D kortelė",
     "glass3d": "💥 Įtrūkstantis stiklas", "flip3d": "📖 Atsiverčianti plokštuma", "blocks3d": "🧱 Išslystančios kaladėlės",
+    "maskword": "🔤 Peršviečiamas žodis", "blinds3d": "🪟 3D žaliuzės",
 }
 CATEGORY = {"word3d": "word", "arrow3d": "detail", "ring3d": "detail", "card3d": "detail",
-            "glass3d": "reveal", "flip3d": "reveal", "blocks3d": "reveal"}
-VARIANTS = {"word": ["word3d"], "detail": ["arrow3d", "ring3d", "card3d"], "reveal": ["glass3d", "flip3d", "blocks3d"]}
-LEN = {"word3d": 1.4, "arrow3d": 1.8, "ring3d": 1.8, "card3d": 2.2, "glass3d": 1.2, "flip3d": 0.9, "blocks3d": 1.0}
-CUT_AT = {"glass3d": 0.35, "flip3d": 0.12, "blocks3d": 0.1}   # perėjimo dalis, kai keičiasi kadras
+            "glass3d": "reveal", "flip3d": "reveal", "blocks3d": "reveal", "maskword": "word", "blinds3d": "reveal"}
+VARIANTS = {"word": ["word3d", "maskword"], "detail": ["arrow3d", "ring3d", "card3d"],
+            "reveal": ["glass3d", "flip3d", "blocks3d", "blinds3d"]}
+LEN = {"word3d": 1.4, "arrow3d": 1.8, "ring3d": 1.8, "card3d": 2.2, "glass3d": 1.2, "flip3d": 0.9, "blocks3d": 1.0,
+       "maskword": 1.9, "blinds3d": 1.4}
+CUT_AT = {"glass3d": 0.35, "flip3d": 0.12, "blocks3d": 0.1, "blinds3d": 0.5}   # perėjimo dalis, kai keičiasi kadras
+MASK_ZOOM_AT = 0.62  # peršviečiamas žodis: nuo čia „įlendama“ į raidę ir video atsiveria
 HIT_AT = {"arrow3d": 0.5, "ring3d": 0.15, "card3d": 0.12}      # kada elementas pasiekia / apgaubia detalę
 DEFAULT_COLOR = "#E9A23B"
 FONT = os.path.join(video_editor.FONT_DIR, "Montserrat_900Black.ttf")
+FONT_TALL = os.path.join(video_editor.FONT_DIR, "Anton_400Regular.ttf")  # aukštos siauros raidės (peršviečiamas žodis)
 
 
 def ease(x):
@@ -583,8 +588,123 @@ def _blocks(it, W, H, frames, n, fps):
     return draw
 
 
+def _maskword(it, W, H, frames, n, fps):
+    """🔤 Peršviečiamas žodis: šviesus fonas su didžiuliu žodžiu, pro kurio raides matosi video (raidės lėtai
+    artėja), tada kamera „įlenda“ į raidę ir video atsiveria per visą kadrą. Raidžių kraštuose – vidinis šešėlis."""
+    import cv2
+    size = float(it.get("size") or 1.0)
+    text = re.sub(r"[^\w%€$+\-!?]", "", str(it.get("text") or "").replace(video_editor.KEY_MARK, "")).upper()[:12] or "WOW"
+    X, Y = float(it.get("x", 0.5)) * W, float(it.get("y", 0.45)) * H
+    fs = int(H * 0.2)
+    font = ImageFont.truetype(FONT_TALL, fs)
+    l, t, r, b = font.getbbox(text)
+    k = min(W * 0.88 * size / (r - l), H * 0.32 * size / (b - t))
+    font = ImageFont.truetype(FONT_TALL, max(10, int(fs * k)))
+    l, t, r, b = font.getbbox(text)
+    base = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(base).text((X - (r - l) / 2 - l, Y - (b - t) / 2 - t), text, font=font, fill=255)
+    # artėjimo taškas – giliausiai raidės viduje (kad priartinus ekraną užpildytų video, o ne fonas)
+    dist = cv2.distanceTransform((np.asarray(base) > 128).astype("uint8"), cv2.DIST_L2, 5)
+    py, px = np.unravel_index(int(np.argmax(dist)), dist.shape)
+    c = rgb(it.get("color") or "#F3F2EE")
+    yy = np.linspace(0, 1, H)[:, None, None]
+    paper = (np.array(c, np.float32)[None, None, :] * (1.02 - 0.06 * yy)).clip(0, 255)  # švelnus gradientas
+    light = light_dir(Image.frombytes("RGB", (W, H), frames[0]))
+    off = (int(-light[0] * W * 0.012) or 1, int(-light[1] * W * 0.012) or 1)
+
+    def draw(fr, u):
+        if u <= 0:
+            return fr
+        a_in = ease(u / 0.08)
+        z = ease((u - MASK_ZOOM_AT) / (1 - MASK_ZOOM_AT))
+        s_ = (1 + 0.1 * ease(u / MASK_ZOOM_AT)) * math.exp(5.2 * z ** 1.6)
+        if s_ > 1.001:
+            m = base.transform((W, H), Image.AFFINE, (1 / s_, 0, px - px / s_, 0, 1 / s_, py - py / s_),
+                               Image.BILINEAR)
+        else:
+            m = base
+        M = np.asarray(m, np.float32) / 255
+        if M.mean() > 0.995:
+            return fr
+        v = np.asarray(fr, np.float32)
+        # vidinis šešėlis: fonas „krenta“ ant video raidžių kraštuose (tūrio įspūdis)
+        sh = np.asarray(m.filter(ImageFilter.GaussianBlur(max(2, W * 0.01))), np.float32) / 255
+        sh = np.roll(np.roll(sh, off[1], axis=0), off[0], axis=1)
+        v = v * (1 - 0.45 * (1 - sh) * M)[..., None]
+        ov = (1 - M) * a_in * (1 - ease((u - 0.93) / 0.07))
+        out = v * (1 - ov[..., None]) + paper * ov[..., None]
+        return Image.fromarray(out.clip(0, 255).astype("uint8"))
+    return draw
+
+
+def _blinds(it, W, H, frames, n, fps):
+    """🪟 3D žaliuzės: horizontalios plokštelės (matinis stiklas su metaliniu kraštu) iš viršaus į apačią
+    užsiveria, kadras pasikeičia ir jos vėl atsiveria. mode="open" – pradeda uždarytos ir tik atsiveria."""
+    i_cut, _ = _reveal_base(it, frames, n, W, H) if it.get("mode") != "open" else (0, None)
+    u_cut = i_cut / max(1, n - 1)
+    rim = rgb(it.get("color"))
+    N = 12 if H >= W else 8
+    h = H / N
+    D = H * 2.2
+    down = (it.get("dir") or "down") != "up"
+    light = light_dir(Image.frombytes("RGB", (W, H), frames[0]))
+
+    def angle(i, u):
+        """Plokštelės kampas: 0 – uždaryta (atsukta į žiūrovą), 90° – atvira (matosi tik kraštas)."""
+        dl = (i if down else N - 1 - i) / N * 0.38
+        if it.get("mode") == "open":
+            p = max(0.0, min(1.0, (u - dl) / 0.6))
+            return math.radians(90) * ease(p), True
+        if u < u_cut:
+            p = max(0.0, min(1.0, (u / max(u_cut, 1e-3) - dl) / 0.62))
+            return math.radians(90) * (1 - ease(p)), p > 0
+        p = max(0.0, min(1.0, ((u - u_cut) / max(1 - u_cut, 1e-3) - dl) / 0.62))
+        return math.radians(90) * ease(p), p < 1
+
+    def draw(fr, u):
+        states = [angle(i, u) for i in range(N)]
+        if not any(vis for _, vis in states):
+            return fr
+        frost = fr.filter(ImageFilter.GaussianBlur(max(3, W * 0.03))).convert("RGBA")
+        frost = Image.blend(frost, Image.new("RGBA", (W, H), mix(rim, 0.75) + (255,)), 0.28)
+        geo = []
+        for i, (a, vis) in enumerate(states):
+            if not vis:
+                continue
+            yc, hh = (i + 0.5) * h, h / 2 * 1.04
+            ca, sa = math.cos(a), math.sin(a)
+            pts = [(-W / 2, -hh * ca, hh * sa), (W / 2, -hh * ca, hh * sa), (W / 2, hh * ca, -hh * sa),
+                   (-W / 2, hh * ca, -hh * sa)]
+            geo.append((yc, hh, a, ca, sa, [(W / 2 + x * D / (D - z), yc + y * D / (D - z)) for x, y, z in pts]))
+        cv = fr.convert("RGBA")
+        shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))  # šešėliai ant video po plokštelėmis
+        sd = ImageDraw.Draw(shadow)
+        for yc, hh, a, ca, sa, q in geo:
+            if 0.05 < a < math.radians(88):
+                sd.rectangle((0, q[3][1], W, q[3][1] + h * 0.55 * sa), fill=(0, 0, 0, int(85 * math.sin(2 * a) + 25)))
+        cv.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(max(2, h * 0.12))))
+        fd = ImageDraw.Draw(cv)
+        for yc, hh, a, ca, sa, q in geo:
+            if ca > 0.03:  # matinio stiklo plokštelė (išlenkta: viršus šviesesnis), šviesa – pagal kadrą
+                strip = frost.crop((0, int(max(0, yc - hh)), W, int(min(H, yc + hh))))
+                g = np.linspace(1.12, 0.78, strip.height)[:, None]
+                lit = 0.85 + 0.3 * sa * max(0.0, -light[1])
+                arr = np.asarray(strip, np.float32).copy()
+                arr[..., :3] = (arr[..., :3] * g[..., None] * lit).clip(0, 255)
+                arr[..., 3] = 235
+                r_ = warp(Image.fromarray(arr.astype("uint8"), "RGBA"), q, W, H)
+                if r_:
+                    cv.alpha_composite(r_[0], (r_[1], r_[2]))
+            ew = max(2.0, H * 0.0045 * (0.6 + sa))  # metalinis kraštas (atvirai plokštelei matosi tik jis)
+            yb = q[3][1]
+            fd.rectangle((0, yb - ew / 2, W, yb + ew / 2), fill=mix(rim, -0.1) + (255,))
+            fd.line([(0, yb - ew / 2), (W, yb - ew / 2)], fill=mix(rim, 0.55) + (255,), width=max(1, int(ew / 3)))
+        return cv.convert("RGB")
+    return draw
+
+
 DRAW = {"word3d": _word, "arrow3d": _arrow, "ring3d": _ring, "card3d": _card, "glass3d": _glass, "flip3d": _flip,
-        "blocks3d": _blocks}
+        "blocks3d": _blocks, "maskword": _maskword, "blinds3d": _blinds}
 
 
 def render(src, t, it, out_path, W, H, fps=30, dur=None):
@@ -621,12 +741,19 @@ def sfx(it, t, d):
         return [(t + d * CUT_AT[k], "whoosh")]
     if k == "blocks3d":
         return [(t + d * (CUT_AT[k] + 0.08 * j), "tap") for j in range(6)]
+    if k == "maskword":
+        return [(t + d * 0.02, "pop"), (t + d * MASK_ZOOM_AT, "whoosh")]
+    if k == "blinds3d":  # plokštelės užsiveria ir atsiveria – barškėjimas su švystelėjimu
+        if it.get("mode") == "open":
+            return [(t, "whoosh"), (t + d * 0.05, "rattle")]
+        return [(t, "rattle"), (t + d * CUT_AT[k] * 0.5, "whoosh"), (t + d * CUT_AT[k], "rattle")]
     return []
 
 
 # ======================= 🔎 pasiūlymai pagal klipo turinį =======================
-DETAIL_RE = re.compile(r"^(štai|čia|šit|šis|ši|šią|mygtuk|paspausk|spausk|produkt|prek|žiūrėk|pažiūrėk|matot|matote|"
-                       r"nuorod|naujien|kolekcij|dėžut|programėl|svetain|meniu|kain|pristat)", re.I)
+DETAIL_RE = re.compile(r"^(štai|čia|šis|ši|šią|šitas|šita|šitą)$|"
+                       r"^(mygtuk|paspausk|spausk|produkt|prekė|prekę|žiūrėk|pažiūrėk|matot|nuorod|naujien|kolekcij|"
+                       r"dėžut|programėl|svetain|meniu|kain|pristat)", re.I)
 RESULT_RE = re.compile(r"^(rezultat|prieš|pokyt|skirtum|galutin|baigt|atrodo|transformacij|virsta|tapo|gavosi|po)$|"
                        r"^(rezultat|pokyt|skirtum|transformacij)", re.I)
 _CASCADE = None
@@ -737,29 +864,6 @@ def suggest(prep, settings, project_id="", grab=None):
         sug["cat"] = CATEGORY[sug["kind"]]
         out.append(sug)
 
-    # 🔠 pabrėžti žodžiai ir skaičiai – iškyla iš titrų tuo metu, kai ištariami
-    marked = video_editor.mark_key_words(words)
-    cands = []
-    for w, a, b in marked:
-        core = re.sub(r"[^\w%€$+\-]", "", w.replace(video_editor.KEY_MARK, ""))
-        if not core:
-            continue
-        num = bool(re.search(r"\d", core))
-        if num or video_editor.is_key(w):
-            cands.append((0 if num else 1, a, core))
-    used = []
-    for _, a, core in sorted(cands)[:6]:
-        if len(used) >= 3 or any(abs(a - u) < 4.0 for u in used):
-            continue
-        fb = faces(frame(a)) if grab else []
-        y = subs_y - 0.12
-        for cand_y in (subs_y - 0.12, min(0.9, subs_y + 0.13), 0.24):
-            if not _overlaps((0.12, cand_y - 0.06, 0.88, cand_y + 0.06), fb):
-                y = cand_y
-                break
-        used.append(a)
-        add({"kind": "word3d", "x": 0.5, "y": round(y, 3), "text": core, "dur": LEN["word3d"]}, a - 0.08,
-            f"pabrėžtas {'skaičius' if re.search(r'[0-9]', core) else 'žodis'} „{core}“ – iškyla, kai ištariamas")
     # 💥 rezultatas – atskleidžiamas kadro pasikeitimo metu
     clips_spans = prep.get("spans") or []
     cuts = [sp[1] for sp in clips_spans[:-1] if sp]
@@ -767,12 +871,13 @@ def suggest(prep, settings, project_id="", grab=None):
     for c in cuts:
         near = [w for w, a, _ in words if c - 3.0 <= a <= c + 1.0 and RESULT_RE.match(re.sub(r"[^\w]", "", w.lower()))]
         scored.append((0 if near else 1, c, near))
-    order = VARIANTS["reveal"][seed % 3:] + VARIANTS["reveal"][:seed % 3]
+    nr = len(VARIANTS["reveal"])
+    order = VARIANTS["reveal"][seed % nr:] + VARIANTS["reveal"][:seed % nr]
     rv = 0
     for pri, c, near in sorted(scored):
         if rv >= 2 or (pri and rv >= 1) or c > end - 0.5:
             continue
-        kind = next((k_ for k_ in order[rv % 3:] + order[:rv % 3] if free(c - CUT_AT[k_] * LEN[k_], LEN[k_])), None)
+        kind = next((k_ for k_ in order[rv % nr:] + order[:rv % nr] if free(c - CUT_AT[k_] * LEN[k_], LEN[k_])), None)
         if kind is None:
             continue
         dur = LEN[kind]
@@ -787,6 +892,37 @@ def suggest(prep, settings, project_id="", grab=None):
         add(sug, c - CUT_AT[kind] * dur, ("rezultatas („" + near[0].strip(",.!?") + "“)" if near else "kadro pasikeitimas")
             + " – atskleidžiamas tiksliai kadrui keičiantis")
         rv += 1
+    # 🔠 pabrėžti žodžiai ir skaičiai – iškyla iš titrų tuo metu, kai ištariami
+    marked = video_editor.mark_key_words(words)
+    cands = []
+    for w, a, b in marked:
+        core = re.sub(r"[^\w%€$+\-]", "", w.replace(video_editor.KEY_MARK, ""))
+        if not core:
+            continue
+        num = bool(re.search(r"\d", core))
+        if num or video_editor.is_key(w):
+            cands.append((0 if num else 1, a, core))
+    used = []
+    # 🔤 pagrindinė mintis – ilgiausias pabrėžtas (ne skaičiaus) žodis: peršviečiamas žodis per visą kadrą
+    words_only = [c for c in cands if c[0]]  # be skaičių
+    if words_only:
+        _, a, core = max(words_only, key=lambda c: (len(c[2]), -c[1]))
+        if free(a - 0.25, LEN["maskword"]):
+            used.append(a)
+            add({"kind": "maskword", "x": 0.5, "y": 0.45, "text": core, "dur": LEN["maskword"]}, a - 0.25,
+                f"pagrindinė mintis „{core}“ – pro raides matosi video, kol žodis ištariamas")
+    for _, a, core in sorted(cands)[:6]:
+        if len(used) >= 3 or a in used or not free(a - 0.08, LEN["word3d"]):
+            continue
+        fb = faces(frame(a)) if grab else []
+        y = subs_y - 0.12
+        for cand_y in (subs_y - 0.12, min(0.9, subs_y + 0.13), 0.24):
+            if not _overlaps((0.12, cand_y - 0.06, 0.88, cand_y + 0.06), fb):
+                y = cand_y
+                break
+        used.append(a)
+        add({"kind": "word3d", "x": 0.5, "y": round(y, 3), "text": core, "dur": LEN["word3d"]}, a - 0.08,
+            f"pabrėžtas {'skaičius' if re.search(r'[0-9]', core) else 'žodis'} „{core}“ – iškyla, kai ištariamas")
     # ➡️ rodoma detalė – rodyklė / žiedas / kortelė pasiekia ją, kai ji parodoma
     moments = [(a, w) for w, a, b in words if DETAIL_RE.match(re.sub(r"[^\w]", "", w.lower()))]
     moments += [(sp[0] + 0.5, None) for sp in clips_spans[1:] if sp]
