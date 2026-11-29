@@ -240,7 +240,7 @@ def _frames(src, t, d, W, H, fps):
 # ---------- rūšių piešimas: f(kadras, u, būsena) -> kadras ----------
 def _word(it, W, H, frames, n, fps):
     size = float(it.get("size") or 1.0)
-    text = re.sub(r"[^\w%€$+\-.,!?]", "", str(it.get("text") or "").replace(video_editor.KEY_MARK, "")).upper()[:14] or "WOW"
+    text = clean_text(it.get("text"), 18) or "WOW"
     hgt = int(H * 0.095 * size)
     face, side, mask = text_sprite(text, hgt, it.get("color"))
     k = min(1.0, W * 0.9 / face.width)
@@ -588,21 +588,47 @@ def _blocks(it, W, H, frames, n, fps):
     return draw
 
 
+def clean_text(text, limit=24):
+    """Užrašas akcentui: be titrų žymių ir keistų ženklų, TARPAI IŠLIEKA (keli žodžiai nesulimpa), didžiosios."""
+    t = re.sub(r"[^\w%€$+\-.,!? ]", "", str(text or "").replace(video_editor.KEY_MARK, ""))
+    return re.sub(r"\s+", " ", t).strip().upper()[:limit].strip()
+
+
+def split_lines(text):
+    """Keli žodžiai – dvi eilutės, kuo panašesnio ilgio (didžiulis užrašas telpa ir lieka įskaitomas)."""
+    w = text.split(" ")
+    if len(w) < 2:
+        return [text]
+    best = min(range(1, len(w)), key=lambda i: abs(len(" ".join(w[:i])) - len(" ".join(w[i:]))))
+    return [" ".join(w[:best]), " ".join(w[best:])]
+
+
 def _maskword(it, W, H, frames, n, fps):
     """🔤 Peršviečiamas žodis: šviesus fonas su didžiuliu žodžiu, pro kurio raides matosi video (raidės lėtai
     artėja), tada kamera „įlenda“ į raidę ir video atsiveria per visą kadrą. Raidžių kraštuose – vidinis šešėlis."""
     import cv2
     size = float(it.get("size") or 1.0)
-    text = re.sub(r"[^\w%€$+\-!?]", "", str(it.get("text") or "").replace(video_editor.KEY_MARK, "")).upper()[:12] or "WOW"
+    text = clean_text(it.get("text"), 24) or "WOW"
     X, Y = float(it.get("x", 0.5)) * W, float(it.get("y", 0.45)) * H
+    lines = split_lines(text)
     fs = int(H * 0.2)
     font = ImageFont.truetype(FONT_TALL, fs)
-    l, t, r, b = font.getbbox(text)
-    k = min(W * 0.88 * size / (r - l), H * 0.32 * size / (b - t))
-    font = ImageFont.truetype(FONT_TALL, max(10, int(fs * k)))
-    l, t, r, b = font.getbbox(text)
+    gap = fs * 0.06
+    boxes = [font.getbbox(ln) for ln in lines]
+    tw = max(r - l for l, t, r, b in boxes)
+    th = sum(b - t for l, t, r, b in boxes) + gap * (len(lines) - 1)
+    k = min(W * 0.88 * size / tw, H * (0.32 if len(lines) == 1 else 0.44) * size / th)
+    fs = max(10, int(fs * k))
+    font = ImageFont.truetype(FONT_TALL, fs)
+    gap = fs * 0.06
+    boxes = [font.getbbox(ln) for ln in lines]
+    th = sum(b - t for l, t, r, b in boxes) + gap * (len(lines) - 1)
     base = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(base).text((X - (r - l) / 2 - l, Y - (b - t) / 2 - t), text, font=font, fill=255)
+    bd = ImageDraw.Draw(base)
+    y0 = Y - th / 2
+    for ln, (l, t, r, b) in zip(lines, boxes):  # kiekviena eilutė – per vidurį
+        bd.text((X - (r - l) / 2 - l, y0 - t), ln, font=font, fill=255)
+        y0 += (b - t) + gap
     # artėjimo taškas – giliausiai raidės viduje (kad priartinus ekraną užpildytų video, o ne fonas)
     dist = cv2.distanceTransform((np.asarray(base) > 128).astype("uint8"), cv2.DIST_L2, 5)
     py, px = np.unravel_index(int(np.argmax(dist)), dist.shape)
