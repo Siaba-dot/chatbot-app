@@ -1143,6 +1143,11 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
                 nxt = next((w[1] for w in rest if w[1] >= g1), g1 + 1.0)
                 rest.append((first[0], g1, max(g1 + 0.3, min(g1 + 0.9, nxt))))
             subs_words = sorted(rest, key=lambda w: w[1])
+        for mw in [g for g in (anims or {}).get("gfx", []) if g.get("kind") == "maskword"]:
+            if subs_words:  # 🔤 kol šviesus fonas su žodžiu dengia kadrą – titrų nėra (žodis ir taip ekrane)
+                m0 = mw["t"]
+                m1 = m0 + float(mw.get("dur") or fxpack.LEN["maskword"]) * speed * fxpack.accents.MASK_ZOOM_AT
+                subs_words = [w for w in subs_words if not (m0 - 0.05 <= w[1] < m1)]
         if subs_burn and subs_words:  # titrai piešiami čia – jau galutiniu laiku (po greičio pakeitimo), todėl
             # animacijos sutampa su auksiniu žodžio sluoksniu (kitaip pagreitinus jos prasilenkia)
             sp = os.path.join(tmp, "subs.ass")

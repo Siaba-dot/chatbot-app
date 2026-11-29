@@ -5,7 +5,8 @@ import { api, fileUrl, waitJob } from "./api.js";
 // kitas variantas, vietos, dydžio, spalvos, pradžios ir trukmės keitimas.
 
 const CAT_LABEL = { word: "🔠 Pabrėžtas žodis", detail: "➡️ Rodoma detalė", reveal: "💥 Rezultatas" };
-const ANCHOR = { arrow3d: 0.5, ring3d: 0.15, card3d: 0.12, glass3d: 0.35, flip3d: 0.12, blocks3d: 0.1, word3d: 0.06 };
+const ANCHOR = { arrow3d: 0.5, ring3d: 0.15, card3d: 0.12, glass3d: 0.35, flip3d: 0.12, blocks3d: 0.1, word3d: 0.06,
+  maskword: 0.13, blinds3d: 0.5 };
 
 export async function previewItem(id, item, onJob) {
   const j = await api(`/projects/${id}/fx_preview`, { method: "POST", body: { kind: item.kind, t: +item.t, item } });
@@ -69,7 +70,14 @@ export function AccentEditor({ id, item, acc, previewSrc, onSave, onCancel, setE
         <label className="hint" style={{ minWidth: 150 }}>Dydis: {Math.round((it.size || 1) * 100)}%
           <input className="range" type="range" min="0.5" max="2" step="0.05" value={it.size || 1}
                  onChange={e => upd({ size: +e.target.value })} /></label>
-        {(it.kind === "word3d" || it.kind === "card3d") && (
+        {it.kind === "blinds3d" && (
+          <label className="hint">Žaliuzės
+            <select className="input" value={it.mode || "both"} style={{ display: "block" }} onChange={e => upd({ mode: e.target.value })}>
+              <option value="both">Užsiveria ir atsiveria (kadrui keičiantis)</option>
+              <option value="open">Tik atsiveria</option>
+            </select></label>
+        )}
+        {(it.kind === "word3d" || it.kind === "card3d" || it.kind === "maskword") && (
           <label className="hint">Tekstas
             <input className="input" maxLength={20} value={it.text || ""} style={{ width: 140, display: "block" }}
                    onChange={e => upd({ text: e.target.value })} /></label>

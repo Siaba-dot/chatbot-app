@@ -839,6 +839,21 @@ def _snd_tap(rng, sr):
     return (np.sin(2 * np.pi * 520 * tt) * 0.5 + rng.normal(0, 0.2, n)) * np.exp(-tt / 0.015) * 0.3
 
 
+def _snd_rattle(rng, sr):
+    """Žaliuzių plokštelių barškėjimas: greita serija tylių plastiko / metalo spragtelėjimų."""
+    import numpy as np
+    n = int(0.6 * sr)
+    y = np.zeros(n)
+    for j in range(12):
+        a = int((0.03 + j * 0.035 + rng.random() * 0.01) * sr)
+        m = int(0.03 * sr)
+        tk = np.arange(m) / sr
+        f = 1800 + rng.random() * 1600
+        y[a:a + m] += (np.sin(2 * np.pi * f * tk) * 0.5 + rng.normal(0, 0.35, m)) * np.exp(-tk / 0.006) * \
+            (0.10 + 0.08 * rng.random())
+    return y
+
+
 def sfx_wav(events, out_path, sr=44100):
     """Garso efektai pagal laiką: events = [(laikas s, "clink" | "crack" | "shatter")] -> WAV."""
     import wave
@@ -848,7 +863,8 @@ def sfx_wav(events, out_path, sr=44100):
     rng = np.random.default_rng(9)
     for t0, kind in events:
         snd = {"clink": _snd_clink, "crack": _snd_crack, "shatter": _snd_shatter,
-               "close": _snd_close, "whoosh": _snd_whoosh, "pop": _snd_pop, "tap": _snd_tap}[kind](rng, sr)
+               "close": _snd_close, "whoosh": _snd_whoosh, "pop": _snd_pop, "tap": _snd_tap,
+               "rattle": _snd_rattle}[kind](rng, sr)
         a = int(t0 * sr)
         y[a:a + len(snd)] += snd[: len(y) - a]
     pcm = (np.clip(y, -1, 1) * 32767).astype("<i2")
