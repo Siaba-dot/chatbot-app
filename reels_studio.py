@@ -1191,7 +1191,7 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
             fx_list = [(t, k) for t, k in pl["fx"] if t < duration - 0.6]
             gfx = [dict(it, t=it["t"] / speed) for it in anims.get("gfx", [])
                    if it["t"] / speed < duration - fxpack.LEN.get(it.get("kind"), 2.5) * 0.6]
-            spins = [it for it in gfx if it["kind"] in fxpack.SPIN_KINDS][:3]
+            spins = [it for it in gfx if it["kind"] in fxpack.SPIN_KINDS][:12]
             if spins:  # 📱 / 🖼 3D efektai įdedami į patį vaizdą – spalvos, titrai ir kt. ant viršaus
                 def _spin_prog(k, n_):  # 3D efektai – ilgiausia dalis: eiga ir žinutė, kad nebūtų „sustojęs“
                     if progress:
@@ -1274,11 +1274,11 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
             dp, box = fxpack.device_png(os.path.join(tmp, "device.png"), W, H)
             graph += fxpack.pip_chains(vout, f"[pipo{gi_}]", it["t"], W, H, fps, _filter_path(dp), box, f"pp{gi_}")
             vout = f"[pipo{gi_}]"
-        for gi_, it in enumerate([x for x in gfx if x["kind"] == "reel"][:3]):  # 🎞️ prasisukanti kino juosta
+        for gi_, it in enumerate([x for x in gfx if x["kind"] == "reel"][:6]):  # 🎞️ prasisukanti kino juosta
             rp = fxpack.reel_png(os.path.join(tmp, f"reel{gi_}.png"), W, H)
             graph += fxpack.reel_chains(vout, f"[rlo{gi_}]", it["t"], W, H, fps, _filter_path(rp), f"rl{gi_}")
             vout = f"[rlo{gi_}]"
-        for gi_, it in enumerate([x for x in gfx if x["kind"] in fxpack.OVERLAY_KINDS][:4]):  # efektai su kadrais
+        for gi_, it in enumerate([x for x in gfx if x["kind"] in fxpack.OVERLAY_KINDS][:8]):  # efektai su kadrais
             if not thumbs:
                 break
             op_ = fxpack.render_overlay(it["kind"], thumbs, os.path.join(tmp, f"gfx{gi_}.mov"), W, H, fps,

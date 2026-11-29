@@ -821,9 +821,10 @@ export default function Editor({ id, user }) {
             </div>
             <div className="section">
               <h3>🎁 Grafikos efektai</h3>
-              <div className="hint">Parenkami pagal tai, ką sakote: skaičiai – grafikas, klausimas – žinutės ir pan.</div>
+              <div className="hint">Parenkami pagal tai, ką sakote; kiekvienas pasirinktas įdedamas bent kartą (į laisvą vietą).
+                Grafikas ir skaitiklis – tik kai kalboje yra skaičių. 3D akcentai – viršuje, „✨ 3D akcentai“.</div>
               <div className="chips">
-                {Object.entries(opts.gfx).filter(([k]) => !FX3D.includes(k)).map(([k, label]) => (
+                {Object.entries(opts.gfx).filter(([k]) => !FX3D.includes(k) && !(opts.accents && opts.accents.kinds[k])).map(([k, label]) => (
                   <button key={k} type="button" className={"chip" + (s.gfx_kinds.includes(k) ? " on" : "")}
                           onClick={() => set({ gfx_kinds: s.gfx_kinds.includes(k) ? s.gfx_kinds.filter(x => x !== k) : [...s.gfx_kinds, k] })}>
                     {label}

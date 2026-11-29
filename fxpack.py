@@ -434,7 +434,7 @@ def ass_events(item, W, H, accent_rgb):
 
 
 # ======================= kur ir kokius efektus dėti =======================
-def auto_plan(words, allowed, busy=(), limit=4, gap=4.0):
+def auto_plan(words, allowed, busy=(), limit=4, gap=4.0, fill=False):
     """Planas BE AI: pagal žodžius (skaičiai, %, klausimai, atsiliepimai, užsakymai…), likusiems – efektai su kadrais."""
     allowed = [k for k in allowed if k in KINDS]
     if not allowed or not words:
@@ -486,6 +486,31 @@ def auto_plan(words, allowed, busy=(), limit=4, gap=4.0):
         if k and free(a):
             plan.append({"kind": k, "t": round(a, 2)})
             used.add(k)
+    if fill:  # likę pasirinkti efektai – į laisvas vietas (sakinių pradžios, tada bet kur kas `gap` s)
+        starts = [words[idx[0]][1] for idx in sents]
+        end = words[-1][2]
+        spots = sorted(set(round(x, 2) for x in starts + [words[0][1] + gap * k for k in range(int(end // gap) + 1)]
+                           if x < end - 1.0))
+        for k in [x for x in allowed if x not in used]:
+            if len(plan) >= limit:
+                break
+            for a in spots:
+                if not free(a):
+                    continue
+                si = max(i for i, st_ in enumerate(starts) if st_ <= a + 1e-6) if any(st_ <= a + 1e-6 for st_ in starts) else 0
+                sent = text_of(sents[si])
+                nxt = text_of(sents[si + 1]) if si + 1 < len(sents) else ""
+                longest = max((video_editor.plain(w) for w, b, _ in words if a - 0.1 <= b <= a + 3.0),
+                              key=len, default="")
+                cand = {"chat": {"title": sent, "text": nxt}, "review": {"text": sent, "title": "Klientė"},
+                        "notif": {"title": "Naujiena!", "text": sent},
+                        "word3d": {"text": longest}, "maskword": {"text": longest}, "card3d": {"text": longest},
+                        "arrow3d": {"x": 0.62, "y": 0.42}, "ring3d": {"x": 0.5, "y": 0.42}}.get(k, {})
+                if k in ("chart", "counter"):  # be skaičių tekste – nėra ką rodyti (neprigalvojam)
+                    break
+                plan.append(dict(cand, kind=k, t=round(a, 2)))
+                used.add(k)
+                break
     return sorted(plan, key=lambda p: p["t"])[:limit]
 
 

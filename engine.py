@@ -1112,12 +1112,16 @@ def anim_spec(words, s, client=None, cuts=()):
         if not any(plan.values()):
             plan = animations.auto_plan(words)
     gfx = []
-    if s["gfx_kinds"] and words:
+    auto_kinds = [k for k in s["gfx_kinds"] if k not in ("gold3d", "shatter3d")]
+    limit = min(10, max(4, len(s["gfx_kinds"])))  # kiekviena pasirinkta grafika – bent kartą
+    if auto_kinds and words:
         busy = list(plan.get("phone", []) if an["phone"] else [])
+        busy += [it["t"] * s.get("speed", 1.0) for it in s.get("fx_items") or []]  # laiko juostos efektų vietos
         if client is not None:
-            gfx = _safe(fxpack.ai_plan, client, words, s["gfx_kinds"], reels_studio._ai_json, busy) or []
-        if not gfx:
-            gfx = fxpack.auto_plan(words, s["gfx_kinds"], busy)
+            gfx = _safe(fxpack.ai_plan, client, words, auto_kinds, reels_studio._ai_json, busy, limit) or []
+        missing = [k for k in auto_kinds if k not in {g["kind"] for g in gfx}]
+        if missing:  # AI ar taisyklės kai kurių neparinko – sudedam likusius į laisvas vietas
+            gfx += fxpack.auto_plan(words, missing, busy + [g["t"] for g in gfx], limit=limit, gap=3.0, fill=True)
     gfx = [g for g in gfx if g.get("kind") != "gold3d"]
     if "gold3d" in s["gfx_kinds"] and words:  # ✨ auksinės raidės – visada su pirmu ištartu žodžiu
         t0 = words[0][1]
@@ -1137,8 +1141,12 @@ def anim_spec(words, s, client=None, cuts=()):
         free = [c for c in cand if all(abs(c - b) >= L + 0.5 for b in busy_t)]
         if free:
             gfx = sorted(gfx + [{"kind": "shatter3d", "t": round(free[0], 2)}], key=lambda g: g["t"])
-    if s.get("fx_items"):  # 🎯 efektai sudėti laiko juostoje – tiksliai ten, kur pasirinko vartotojas
-        gfx = [timeline_item(it, words, s.get("speed", 1.0)) for it in s["fx_items"]]
+    if s.get("fx_items"):  # 🎯 efektai laiko juostoje – tiksliai ten, kur pasirinko vartotojas; pasirinkta grafika
+        # dedama ten, kur nesikerta su jais (anksčiau ji buvo visai praleidžiama)
+        tl = [timeline_item(it, words, s.get("speed", 1.0)) for it in s["fx_items"]]
+        win = [(g["t"], g["t"] + float(g.get("dur") or fxpack.LEN.get(g["kind"], 2.5)) * s.get("speed", 1.0)) for g in tl]
+        gfx = sorted(tl + [g for g in gfx if all(not (a - 0.5 <= g["t"] <= b + 0.5) for a, b in win)],
+                     key=lambda g: g["t"])
     if gfx and plan.get("fx"):
         plan = dict(plan, fx=[(t, k) for t, k in plan["fx"] if all(abs(t - g["t"]) >= 2.8 for g in gfx)])
     return {"gfx": gfx, "plan": {k: plan.get(k, []) if an[k] else [] for k in
