@@ -1115,7 +1115,7 @@ def voiceover_preview(pid: str, user=Depends(current_user)):
 
 @app.get("/api/projects/{pid}/voiceover/{name}")
 def voiceover_file(pid: str, name: str, user=Depends(current_user)):
-    if not re.fullmatch(r"(vo|aud)_[a-f0-9]{12}\.mp3", name):
+    if not re.fullmatch(r"(vo|aud|own)_[a-f0-9]{12}\.mp3", name):
         raise HTTPException(404, "Nėra")
     path = os.path.join(_pdir(user, pid), name)
     if not os.path.exists(path):
@@ -1882,7 +1882,11 @@ def _run_job(jid, user, pid, kind, quick, words):
         vo_path, vo_key = None, None
         vo = dict(proj["settings"].get("voiceover") or {})
         vo["voice"] = _voice_for(vo.get("voice"))
-        if vo.get("on") and str(vo.get("text", "")).strip():  # 🎙 AI įgarsinimas
+        own = vo.get("own") if vo.get("on") and re.fullmatch(r"own_[a-f0-9]{12}\.mp3", str(vo.get("own") or "")) \
+            else None
+        if own and os.path.exists(os.path.join(d, own)):  # 🎙 jūsų pačių įrašytas balsas (pvz. su sufleriu)
+            vo_path, vo_key = os.path.join(d, own), own
+        elif vo.get("on") and str(vo.get("text", "")).strip():  # 🎙 AI įgarsinimas
             google = str(vo.get("voice", "")).startswith("g:")
             if user["plan"] not in AI_PLANS:
                 raise ValueError("AI įgarsinimas – Premium plane.")
@@ -3007,3 +3011,62 @@ def accents_suggest(pid: str, user=Depends(current_user)):
                       "progress": 0.0, "message": "Ieškau vietų 3D akcentams…", "created": time.time(), "result": None}
     _pool.submit(_run_accent_suggest, jid, user, pid, "accents", False, None)
     return _jobs[jid]
+
+
+
+# ---------- 🎙 savo balso įrašas kaip įgarsinimas ----------
+@app.post("/api/projects/{pid}/voiceover_upload")
+def voiceover_upload(pid: str, file: UploadFile = File(...), script: str = Form(""), user=Depends(current_user)):
+    """Nufilmuotas (pvz. su sufleriu) ar įkeltas įrašas naudojamas kaip įgarsinimas – paimamas tik jo garsas.
+    Video montažui jis nepridedamas. Titrai – iš įrašo (AI) arba iš suflerio teksto."""
+    proj = _load(user, pid)
+    d = _pdir(user, pid)
+    ext = os.path.splitext(file.filename or "")[1].lower()[:6] or ".webm"
+    tmp = os.path.join(d, f"vo_upload_{uuid.uuid4().hex[:8]}{ext}")
+    size = 0
+    with open(tmp, "wb") as f:
+        while chunk := file.file.read(1 << 20):
+            size += len(chunk)
+            if size > MAX_UPLOAD:
+                f.close()
+                os.unlink(tmp)
+                raise HTTPException(413, "Failas per didelis")
+            f.write(chunk)
+    name = "own_" + uuid.uuid4().hex[:12] + ".mp3"
+    out = os.path.join(d, name)
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmp, "-vn", "-ac", "1", "-ar", "44100",
+                        "-af", "highpass=f=70", "-c:a", "libmp3lame", "-b:a", "160k", out], capture_output=True)
+    os.unlink(tmp)
+    if r.returncode != 0 or not os.path.exists(out) or video_editor.media_duration(out) < 0.5:
+        if os.path.exists(out):
+            os.unlink(out)
+        raise HTTPException(400, "Įraše nėra garso – patikrinkite mikrofoną ir bandykite dar kartą")
+    vo = dict(proj["settings"].get("voiceover") or {})
+    old = vo.get("own")
+    if old and re.fullmatch(r"own_[a-f0-9]{12}\.mp3", str(old)) and os.path.exists(os.path.join(d, old)):
+        os.unlink(os.path.join(d, old))
+    vo.update(on=True, own=name, own_length=round(video_editor.media_duration(out), 1))
+    if script.strip():
+        vo["text"] = script.strip()[:4000]
+    proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], voiceover=vo))
+    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
+    _save(user, proj)
+    return _public(proj)
+
+
+@app.delete("/api/projects/{pid}/voiceover_upload")
+def voiceover_upload_remove(pid: str, user=Depends(current_user)):
+    """Nebenaudoti savo įrašo kaip įgarsinimo (failas ištrinamas)."""
+    proj = _load(user, pid)
+    vo = dict(proj["settings"].get("voiceover") or {})
+    old = vo.pop("own", None)
+    vo.pop("own_length", None)
+    if old and re.fullmatch(r"own_[a-f0-9]{12}\.mp3", str(old)):
+        p = os.path.join(_pdir(user, pid), old)
+        if os.path.exists(p):
+            os.unlink(p)
+    vo["on"] = False
+    proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], voiceover=vo))
+    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
+    _save(user, proj)
+    return _public(proj)

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { api, fileUrl } from "./api.js";
+import { api, fileUrl, upload } from "./api.js";
 
 // 🎙 AI įgarsinimas: tekstas -> balsas (OpenAI). Titrai daromi iš įgarsinimo.
 function Switch({ on, onChange, title, desc, disabled }) {
@@ -25,7 +25,64 @@ function VoiceList({ voices, vo, setVo, sample, playing }) {
   );
 }
 
-export default function Voice({ id, s, set, setS, opts, user, setToast, setError, clipsCount = 0, onAuto, busyJob }) {
+// 🎙 Jūsų pačių balsas: įrašas su sufleriu (ar įkeltas failas) naudojamas kaip įgarsinimas – visiems planams.
+function OwnVoice({ id, vo, onRecordVoice, onOwnChanged, setToast, setError }) {
+  const [up, setUp] = useState(0);
+  async function uploadFile(file) {
+    if (!file) return;
+    setUp(0.01);
+    try {
+      const p = await upload(`/projects/${id}/voiceover_upload`, file,
+        { fields: { script: vo.text || "" }, onProgress: x => setUp(Math.max(0.01, x)) });
+      onOwnChanged(p);
+      setToast("Įrašas išsaugotas kaip įgarsinimas 🎙");
+    } catch (e) { setError(e.message); }
+    finally { setUp(0); }
+  }
+  async function remove() {
+    if (!window.confirm("Nebenaudoti savo įrašo kaip įgarsinimo?")) return;
+    try { onOwnChanged(await api(`/projects/${id}/voiceover_upload`, { method: "DELETE" })); }
+    catch (e) { setError(e.message); }
+  }
+  return (
+    <div className="section card" style={vo.own ? { borderColor: "var(--amber)" } : undefined}>
+      <h3 style={{ marginTop: 0 }}>🎙 Jūsų balsas</h3>
+      {vo.own ? (
+        <>
+          <div className="hint" style={{ marginBottom: 8 }}>
+            Video skambės jūsų įrašytu balsu{vo.own_length ? ` (${vo.own_length} s)` : ""} – jis naudojamas tik kaip įgarsinimas,
+            vaizdai – iš „🎬 Medžiaga“. Titrai sudedami pagal jūsų balsą{vo.text ? " ir suflerio tekstą" : ""}.
+          </div>
+          <audio src={fileUrl(`/projects/${id}/voiceover/${vo.own}`)} controls style={{ width: "100%" }} />
+          <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+            <button type="button" className="btn small" onClick={onRecordVoice}>🎥 Įrašyti iš naujo</button>
+            <label className="btn small">⬆ Įkelti kitą įrašą
+              <input type="file" hidden accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.mp4,.mov,.webm"
+                     onChange={e => { uploadFile(e.target.files[0]); e.target.value = ""; }} /></label>
+            <button type="button" className="btn small ghost danger" onClick={remove}>✕ Nebenaudoti</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="hint" style={{ marginBottom: 8 }}>
+            Įrašykite savo balsą su sufleriu (tekstas slenka ekrane) ir naudokite jį kaip įgarsinimą – vaizdai gali būti
+            visai kiti. Įrašą galite išsaugoti ir savo įrenginyje.
+          </div>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            <button type="button" className="btn accent" onClick={onRecordVoice}>🎥 Įrašyti su sufleriu</button>
+            <label className="btn">⬆ Įkelti garso įrašą
+              <input type="file" hidden accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.mp4,.mov,.webm"
+                     onChange={e => { uploadFile(e.target.files[0]); e.target.value = ""; }} /></label>
+            {up > 0 && <span className="hint">Įkeliama {Math.round(up * 100)}%…</span>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function Voice({ id, s, set, setS, opts, user, setToast, setError, clipsCount = 0, onAuto, busyJob,
+                                onRecordVoice, onOwnChanged }) {
   const vo = s.voiceover || { on: false, text: "", voice: "g:Kore" };
   useEffect(() => {  // dar nenaudotame įgarsinime – natūralus lietuviškas Google balsas vietoj OpenAI (su akcentu)
     if (user.gemini && !vo.on && !String(vo.text || "").trim() && !String(vo.voice || "").startsWith("g:")) {
@@ -41,14 +98,19 @@ export default function Voice({ id, s, set, setS, opts, user, setToast, setError
   const words = vo.text.trim() ? vo.text.trim().split(/\s+/).length : 0;
   const setVo = patch => set({ voiceover: { ...vo, ...patch } });
 
+  const own = <OwnVoice id={id} vo={vo} onRecordVoice={onRecordVoice} onOwnChanged={onOwnChanged} setToast={setToast} setError={setError} />;
+  if (vo.own) return own;  // naudojamas jūsų balsas – AI įgarsinimo nustatymai nereikalingi
   if (!user.ai && !user.gemini) {
     return (
+      <>
+      {own}
       <div className="card section">
         <h3>🎙 AI įgarsinimas</h3>
         <p className="hint">Parašykite tekstą – natūralus AI balsas jį perskaitys, o titrai susidės patys. Galima kurti
           video net nefilmuojant savęs (pvz. su nemokamais video kadrais).</p>
-        <p className="hint">{user.plan === "admin" ? "Įjunkite: „← Mano projektai“ → „🔑 OpenAI raktas“." : "Įgarsinimas – Premium plane."}</p>
+        <p className="hint">{user.plan === "admin" ? "Įjunkite: „← Mano projektai“ → „🔑 OpenAI raktas“." : "AI įgarsinimas – Premium plane."}</p>
       </div>
+      </>
     );
   }
 
@@ -85,6 +147,7 @@ export default function Voice({ id, s, set, setS, opts, user, setToast, setError
 
   return (
     <>
+      {own}
       <div className="section card">
         <Switch on={vo.on} onChange={v => setVo({ on: v })} title="🎙 AI įgarsinimas"
                 desc="Video skambės AI balsu; jūsų įrašo garsas patyla. Titrai – iš įgarsinimo. Nuotraukos rodomos tiek, kad tilptų visas įgarsinimas." />
