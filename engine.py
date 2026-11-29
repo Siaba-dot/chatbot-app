@@ -1148,7 +1148,7 @@ def anim_spec(words, s, client=None, cuts=()):
 
 # ---------- montažas ----------
 def build(prep, settings, out_path, workdir, client=None, words=None, quick=False, progress=None,
-          logo=None, end_card=None, music_file=None, broll=None, plan=None):
+          logo=None, end_card=None, music_file=None, broll=None, plan=None, status=None):
     """Montažas + Reels apdaila. words – pataisyti titrai (None – atpažinti). quick – greita peržiūra.
     plan – ankstesnio kūrimo planas (fin["plan"]): titrų žodžiai, debesėliai, animacijos – kad galutinis video
     sutaptų su peržiūra.
@@ -1205,7 +1205,7 @@ def build(prep, settings, out_path, workdir, client=None, words=None, quick=Fals
             text_size=s["text_size"] / 100, punch=s["key_words"] and s["punch"], logo=logo, end_card=end_card,
             bubbles=bubble_list, anims=anims, subs_burn=late_subs, subs_highlight=highlight, voiceover=vo, clip_gain=s["clip_gain"] / 100 if vo else 1.0,
             moment_at=(s["moment_at"] if s["moment_at"] is not None else 3.0)
-            if "Gintaro akimirka" in s["effects"] else None)
+            if "Gintaro akimirka" in s["effects"] else None, status=status)
         prog(1.0)
         fin["plan"] = used_plan
         return fin
