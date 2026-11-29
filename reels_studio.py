@@ -1013,6 +1013,16 @@ def _run_unlocked(cmd, total, progress, what, stall=12.0, hard=180.0):
         return _run_once(cmd, total, progress, what, stall, hard, threads="1")
 
 
+def _proc_cpu(pid):
+    """Proceso sunaudotas procesoriaus laikas (s) iš /proc (Linux); None, jei sužinoti nepavyksta."""
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            parts = f.read().rsplit(")", 1)[1].split()
+        return (int(parts[11]) + int(parts[12])) / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 def _run_once(cmd, total, progress, what, stall=12.0, hard=180.0, threads=None):
     """Paleidžia ffmpeg ir rodo eigą. Apsauga nuo užstrigimo (kai kurios ffmpeg versijos video pabaigoje laukia
     pagalbinių sluoksnių): jei eiga nebejuda `stall` s, o video jau beveik baigtas – ffmpeg tvarkingai sustabdomas
@@ -1034,14 +1044,21 @@ def _run_once(cmd, total, progress, what, stall=12.0, hard=180.0, threads=None):
     th = threading.Thread(target=reader, daemon=True)
     th.start()
     stopped_at, killed = None, False
+    cpu_last, cpu_seen = _proc_cpu(proc.pid), time.time()
     while proc.poll() is None:
         time.sleep(0.25)
         if progress and total > 0:
             progress(min(1.0, state["t"] / total))
         idle = time.time() - state["seen"]
+        # ffmpeg gali ilgai neišvesti nė vieno kadro (silpnas serveris, daug sluoksnių, swap), bet vis tiek dirbti –
+        # tada jis naudoja procesorių; „užstrigęs“ – tik kai nėra nei eigos, nei procesoriaus darbo
+        cpu = _proc_cpu(proc.pid)
+        if cpu is not None and cpu_last is not None and cpu - cpu_last > 0.2:
+            cpu_last, cpu_seen = cpu, time.time()
+        dead = min(idle, time.time() - cpu_seen) if cpu is not None else idle
         # koduotojas laiko kelias sekundes kadrų „žiūrai į priekį“, todėl „beveik baigtas“ – su atsarga
         near_end = total > 0 and state["t"] >= min(total - 1.5, total * 0.85)
-        if stopped_at is None and ((near_end and idle > stall) or idle > hard):
+        if stopped_at is None and ((near_end and idle > stall) or dead > hard):
             try:
                 proc.stdin.write("q")
                 proc.stdin.flush()
@@ -1058,7 +1075,12 @@ def _run_once(cmd, total, progress, what, stall=12.0, hard=180.0, threads=None):
     time.sleep(0.1)
     err = "".join(errbuf)
     if killed:
-        raise RuntimeError(f"{what}: ffmpeg užstrigo ir buvo nutrauktas (pasiekta {state['t']:.1f} iš {total:.1f} s).")
+        import sys as _sys
+        print(f"[ffmpeg užstrigo] pasiekta {state['t']:.1f} iš {total:.1f} s, gijos={threads}\n"
+              f"{' '.join(map(str, cmd))[:3000]}\n{err[-1500:]}", file=_sys.stderr, flush=True)
+        raise RuntimeError(f"{what}: ffmpeg užstrigo ir buvo nutrauktas (pasiekta {state['t']:.1f} iš {total:.1f} s). "
+                           "Pabandykite dar kartą; jei kartojasi – sumažinkite efektų skaičių arba išjunkite "
+                           "„visi formatai“.")
     if proc.returncode != 0 and not (stopped_at and proc.returncode in (0, 255)):
         if proc.returncode < 0 and not err.strip():  # nulūžo be pranešimo (signalas)
             err = f"ffmpeg aborted (signal {-proc.returncode})"
