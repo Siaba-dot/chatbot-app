@@ -980,6 +980,18 @@ def suggest(prep, settings, project_id="", grab=None):
              ("left" if side == "right" else "right"), "text": text, "dur": dur}, m - HIT_AT[kind] * dur,
             "rodoma detalė" + (f" („{w.strip(',.!?')}“)" if w else " naujame kadre") + " – elementas ją pasiekia, kai ji parodoma")
         det += 1
+    # nieko nerasta (trumpas tekstas be pabrėžtų žodžių, vienas kadras) – vis tiek pasiūlom: pagrindinė mintis –
+    # ilgiausias prasmingas žodis, o video pradžią atveria žaliuzės
+    if not any(x["cat"] == "word" for x in out) and words:
+        long_ = [(re.sub(r"[^\w%€$+\-]", "", w), a) for w, a, _ in words]
+        long_ = [(c, a) for c, a in long_ if len(c) >= 5 and c.lower() not in video_editor._COMMON]
+        if long_:
+            core, a = max(long_, key=lambda x: (len(x[0]), -x[1]))
+            if free(a - 0.25, LEN["maskword"]):
+                add({"kind": "maskword", "x": 0.5, "y": 0.45, "text": core, "dur": LEN["maskword"]}, a - 0.25,
+                    f"pagrindinė mintis „{core}“ – pro raides matosi video, kol žodis ištariamas")
+    if not out and free(0.0, LEN["blinds3d"]):
+        add({"kind": "blinds3d", "mode": "open", "dur": LEN["blinds3d"]}, 0.0, "video pradžia – žaliuzės atsiveria")
     out.sort(key=lambda s: s["t"])
     keep_, last = [], -1e9  # akcentai nepersidengia
     for s in out:

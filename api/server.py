@@ -2978,8 +2978,21 @@ def _run_accent_suggest(jid, user, pid, kind, quick, words):
         from PIL import Image as _Image
         proj = _load(user, pid)
         prep = _load_prep(user, proj)
-        if prep is None:
-            raise ValueError("Pirmiausia sukurkite peržiūrą – akcentai parenkami pagal sumontuotą video")
+        if prep is None:  # pakeitus nustatymus medžiaga paruošiama iš naujo – automatiškai, be klaidos
+            if not proj["clips"]:
+                raise ValueError("Pirmiausia įkelkite video ar nuotraukų")
+            _job_update(jid, message="Ruošiu medžiagą…", progress=0.05)
+            sub = uuid.uuid4().hex[:12]
+            with _jobs_lock:
+                _jobs[sub] = {"id": sub, "user": user["username"], "project": pid, "kind": "prepare",
+                              "status": "running", "progress": 0.0, "message": "", "created": time.time(), "result": None}
+            _run_job(sub, user, pid, "prepare", False, None)
+            if _jobs[sub]["status"] != "done":
+                raise ValueError(_jobs[sub].get("message") or "Nepavyko paruošti medžiagos")
+            proj = _load(user, pid)
+            prep = _load_prep(user, proj)
+            if prep is None:
+                raise ValueError("Nepavyko paruošti medžiagos – sukurkite peržiūrą ir bandykite dar kartą")
         keep = prep["analysis"].get("keep")
         info = video_editor.probe(prep["src"])
         W_, H_ = info["width"], info["height"]

@@ -106,7 +106,7 @@ def test_accents_full_path(client, make_user, media):
     client.put(f"/api/projects/{pid}/settings", json={"settings": {
         "all_formats": False, "subtitle_text": "Štai mūsų naujiena -30%! Rezultatas nuostabus."}}, headers=h)
     st = wait_job(client, h, client.post(f"/api/projects/{pid}/accents/suggest", headers=h).json(), 60)
-    assert st["status"] == "error" and "peržiūrą" in st["message"]  # be peržiūros – aiškus paaiškinimas
+    assert st["status"] == "done", st  # be paruoštos medžiagos – paruošiama automatiškai, klaidos nebėra
     st = wait_job(client, h, client.post(f"/api/projects/{pid}/render", json={"quick": True}, headers=h).json(), 400)
     assert st["status"] == "done", st
     st = wait_job(client, h, client.post(f"/api/projects/{pid}/accents/suggest", headers=h).json(), 300)
@@ -164,3 +164,20 @@ def test_accent_text_keeps_spaces_and_lithuanian_letters():
     assert accents.split_lines("NAUJIENA") == ["NAUJIENA"]
     it = engine.clean_fx_item({"kind": "maskword", "t": 1, "text": "Mano didžioji kūrybos istorija"})
     assert it["text"] == "Mano didžioji kūrybos istorija"
+
+
+def test_suggest_prepares_itself_and_always_offers_something(client, make_user, media):
+    """Pakeitus nustatymus (medžiaga paruošiama iš naujo) akcentai nebeprašo „sukurti peržiūrą“; trumpam
+    įrašui be pabrėžtų žodžių ir be kadrų pasikeitimų vis tiek pasiūloma (pagrindinė mintis / žaliuzės)."""
+    _, h = make_user("basic")
+    pid = new_project(client, h)
+    upload(client, h, pid, media["image"])
+    with open(media["portrait"], "rb") as f:
+        client.post(f"/api/projects/{pid}/voiceover_upload", files={"file": ("a.mp4", f)},
+                    data={"script": "Labas, čia mano balsas."}, headers=h)
+    st = wait_job(client, h, client.post(f"/api/projects/{pid}/render", json={"quick": True}, headers=h).json(), 300)
+    assert st["status"] == "done", st
+    client.put(f"/api/projects/{pid}/settings", json={"settings": {"format": "4:5"}}, headers=h)  # paruošta – išvaloma
+    st = wait_job(client, h, client.post(f"/api/projects/{pid}/accents/suggest", headers=h).json(), 300)
+    assert st["status"] == "done", st
+    assert st["result"]["suggestions"], "turi būti bent vienas pasiūlymas"

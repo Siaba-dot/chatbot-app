@@ -124,3 +124,21 @@ def test_own_recording_as_voiceover(client, make_user, media):
     p = client.delete(f"/api/projects/{pid}/voiceover_upload", headers=h).json()
     assert not p["settings"]["voiceover"].get("own") and not p["settings"]["voiceover"]["on"]
     assert client.get(f"/api/projects/{pid}/voiceover/{vo['own']}", headers=h).status_code == 404
+
+
+def test_tempo_speeds_up_voiceover_too(client, make_user, media):
+    """⏱ Tempas pagreitina ir įgarsinimą (anksčiau greitėjo tik vaizdas, balsas likdavo toks pat)."""
+    from conftest import new_project, upload, wait_job
+    _, h = make_user("basic")
+    pid = new_project(client, h)
+    upload(client, h, pid, media["image"])
+    with open(media["portrait"], "rb") as f:
+        client.post(f"/api/projects/{pid}/voiceover_upload", files={"file": ("a.mp4", f)},
+                    data={"script": "Labas, čia mano balsas."}, headers=h)
+    dur = {}
+    for sp in (1.0, 1.5):
+        client.put(f"/api/projects/{pid}/settings", json={"settings": {"speed": sp}}, headers=h)
+        st = wait_job(client, h, client.post(f"/api/projects/{pid}/render", json={"quick": True}, headers=h).json(), 300)
+        assert st["status"] == "done", st
+        dur[sp] = st["result"]["duration"]
+    assert abs(dur[1.0] / dur[1.5] - 1.5) < 0.12, dur
