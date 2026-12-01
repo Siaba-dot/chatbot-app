@@ -24,30 +24,7 @@ import video_editor
 from PIL import Image as PILImage
 from video_editor import FONT_DIR, FONT_NAME, TRAINING_FONT, _ass_escape, _ass_time, _filter_path
 
-# Akcento spalvos: pavadinimas -> (RGB hex, teksto spalva ant jos)
-ACCENTS = {
-    "Gintaro gradientas": ("E9A23B", "071326"),
-    "Aukso gradientas": ("D9B24C", "0B0B0C"),
-    "Sidabro gradientas": ("C9CBD1", "0B0B0C"),
-    "Auksas": ("E3C16F", "0B0B0C"),
-    "Šampanas": ("F1E3C6", "0B0B0C"),
-    "Balta": ("FFFFFF", "000000"),
-    "Geltona": ("FFD60A", "000000"),
-    "Raudona": ("FF3B30", "FFFFFF"),
-    "Mėlyna": ("0A84FF", "FFFFFF"),
-    "Rožinė": ("FF2D92", "FFFFFF"),
-    "Oranžinė": ("FF8A1F", "0B0B0C"),
-}
-
-
-
-def accent_colors(accent):
-    """Akcento (RGB hex, teksto spalva ant jos). Prekės ženklo spalva perduodama kaip „#RRGGBB“."""
-    if isinstance(accent, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", accent):
-        rgb = accent[1:].upper()
-        r, g, b = (int(rgb[i:i + 2], 16) for i in (0, 2, 4))
-        return rgb, "0B0B0C" if 0.299 * r + 0.587 * g + 0.114 * b > 150 else "FFFFFF"
-    return ACCENTS.get(accent, ACCENTS["Auksas"])
+from style import ACCENTS, HOOK_POSITIONS, SUBTITLE_POSITIONS, accent_colors  # noqa: E402,F401
 
 
 # Prekės ženklo logotipo vieta kadre
@@ -477,8 +454,6 @@ STUDIO_FORMATS = {
     "4:5 · Instagram įrašas": ("4:5", (1080, 1350)),
 }
 
-SUBTITLE_POSITIONS = {"Viduryje": 0.62, "Žemiau": 0.72, "Apačioje": 0.78}
-HOOK_POSITIONS = {"Viršuje": 0.12, "Aukščiau": 0.2, "Žemiau": 0.3}
 
 SAMPLE_WORDS = [("Taip", 0.2, 0.6), ("atrodo", 0.6, 1.5), ("titrai", 1.5, 2.2)]
 # dinamiškiems stiliams – visi žodžiai jau ištarti iki peržiūros kadro (1,2 s), paskutinis – svarbiausias
@@ -635,13 +610,7 @@ def _f(v):
     return f"{v:.0f}"
 
 
-def _ellipse(cx, cy, rx, ry):
-    k = 0.5523
-    return (f"m {_f(cx)} {_f(cy - ry)} b {_f(cx + k * rx)} {_f(cy - ry)} {_f(cx + rx)} {_f(cy - k * ry)} "
-            f"{_f(cx + rx)} {_f(cy)} b {_f(cx + rx)} {_f(cy + k * ry)} {_f(cx + k * rx)} {_f(cy + ry)} "
-            f"{_f(cx)} {_f(cy + ry)} b {_f(cx - k * rx)} {_f(cy + ry)} {_f(cx - rx)} {_f(cy + k * ry)} "
-            f"{_f(cx - rx)} {_f(cy)} b {_f(cx - rx)} {_f(cy - k * ry)} {_f(cx - k * rx)} {_f(cy - ry)} "
-            f"{_f(cx)} {_f(cy - ry)}")
+_ellipse = animations._ellipse  # viena vieta (DRY)
 
 
 def _bubble_shape(shape, w, h, left):
@@ -1021,14 +990,7 @@ def gradient_chains(base, out, width, height, fps, duration, accent, masks, tmp,
     return chains
 
 
-def media_duration(path):
-    """Bet kokio garso / video failo trukmė (s)."""
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
-                         capture_output=True, text=True).stdout.strip()
-    try:
-        return float(out)
-    except ValueError:
-        return 0.0
+media_duration = video_editor.media_duration  # viena vieta (DRY); naudoja ir pages/
 
 
 CRASH_SIGNS = ("corrupted", "double free", "free()", "malloc", "segmentation", "aborted", "core dumped")

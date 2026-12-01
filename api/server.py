@@ -256,10 +256,32 @@ def register(body: RegisterBody, request: Request):
     return {"token": make_token(email), "user": _user_info(email)}
 
 
+_login_fails = {}            # (ip, vardas) / ip -> nesėkmingų bandymų laikai
+LOGIN_FAILS_PER_USER = 8    # per LOGIN_WINDOW iš vieno IP vienam vardui
+LOGIN_FAILS_PER_IP = 30     # per LOGIN_WINDOW iš vieno IP visiems vardams
+LOGIN_WINDOW = 900          # s
+
+
+def _login_blocked(keys, now):
+    for key, limit in keys:
+        recent = [t for t in _login_fails.get(key, []) if now - t < LOGIN_WINDOW]
+        _login_fails[key] = recent
+        if len(recent) >= limit:
+            return True
+    return False
+
+
 @app.post("/api/login")
-def login(body: Login):
+def login(body: Login, request: Request):
+    ip = request.client.host if request.client else "?"
+    keys = [((ip, body.username.strip().lower()), LOGIN_FAILS_PER_USER), (ip, LOGIN_FAILS_PER_IP)]
+    now = time.time()
+    if _login_blocked(keys, now):  # slaptažodžių spėliojimas – blokuojama net su teisingu slaptažodžiu
+        raise HTTPException(429, "Per daug nesėkmingų bandymų – pabandykite po 15 min.")
     name = accounts.check_password(body.username, body.password)
     if not name:
+        for key, _ in keys:
+            _login_fails.setdefault(key, []).append(now)
         time.sleep(1.0)  # lėtina slaptažodžių spėliojimą
         raise HTTPException(401, "Neteisingas prisijungimo vardas arba slaptažodis")
     return {"token": make_token(name), "user": _user_info(name)}
