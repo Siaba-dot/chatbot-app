@@ -412,7 +412,7 @@ def _glass(it, W, H, frames, n, fps):
     angs = np.sort(rng.random(na) * 2 * math.pi)
     rings = [0.0, 0.06, 0.15, 0.28, 0.45, 0.7, 1.6]
     rad = [[r * (1 + (0.25 * (rng.random() - 0.5) if 0 < r < 1.5 else 0)) for _ in range(na)] for r in rings]
-    import fxpack
+    import geom
     shards = []
     fz = frozen.convert("RGBA")
     for i in range(len(rings) - 1):
@@ -420,8 +420,8 @@ def _glass(it, W, H, frames, n, fps):
             a0, a1 = angs[j], angs[(j + 1) % na] + (2 * math.pi if j == na - 1 else 0)
             P = lambda r, a: (I[0] + r * S * math.cos(a), I[1] + r * S * math.sin(a))  # noqa: E731
             pts = [P(rad[i][j], a0), P(rad[i][(j + 1) % na], a1), P(rad[i + 1][(j + 1) % na], a1), P(rad[i + 1][j], a0)]
-            pts = fxpack._clip_poly(pts[1:] if i == 0 else pts, W, H)
-            if len(pts) < 3 or abs(fxpack._poly_area(pts)) < W * H * 0.0003:
+            pts = geom.clip_poly(pts[1:] if i == 0 else pts, W, H)
+            if len(pts) < 3 or abs(geom.poly_area(pts)) < W * H * 0.0003:
                 continue
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
             box = (int(min(xs)), int(min(ys)), int(math.ceil(max(xs))) + 1, int(math.ceil(max(ys))) + 1)
@@ -880,10 +880,10 @@ def suggest(prep, settings, project_id="", grab=None):
     video) sekundės. grab(t_montažo) -> PIL kadras."""
     import hashlib
 
-    import reels_studio
+    import style
     speed = float(settings.get("speed") or 1.0)
-    subs_y = reels_studio.SUBTITLE_POSITIONS.get(settings.get("subs_pos"), 0.72)
-    color = "#" + reels_studio.accent_colors(settings.get("accent") or "Auksas")[0]
+    subs_y = style.SUBTITLE_POSITIONS.get(settings.get("subs_pos"), 0.72)
+    color = "#" + style.accent_colors(settings.get("accent") or "Auksas")[0]
     words = [tuple(w) for w in prep["analysis"].get("words") or []]
     seed = int(hashlib.sha1(str(project_id).encode()).hexdigest()[:6], 16)
     keep = prep["analysis"].get("keep") or [(0.0, prep["analysis"]["info"]["duration"])]

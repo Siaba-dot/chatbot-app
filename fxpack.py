@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 
+import geom
 import video_editor
 from video_editor import FONT_DIR, FONT_NAME, _ass_escape, _ass_time
 
@@ -1539,31 +1540,7 @@ def render_gold(src, t, text, out_path, W, H, fps=30, dur=None):
 
 
 # ======================= 💥 dūžtantis ekranas: įtrūkimai → 3D šukės išlekia → po jomis kitas kadras =======================
-def _clip_poly(poly, W, H):
-    """Sutherland–Hodgman: daugiakampis apkerpamas stačiakampiu [0,W]x[0,H]."""
-    def clip(pts, inside, inter):
-        out = []
-        for i in range(len(pts)):
-            a, b = pts[i - 1], pts[i]
-            if inside(b):
-                if not inside(a):
-                    out.append(inter(a, b))
-                out.append(b)
-            elif inside(a):
-                out.append(inter(a, b))
-        return out
-
-    def ix(x0):
-        return lambda a, b: (x0, a[1] + (b[1] - a[1]) * (x0 - a[0]) / ((b[0] - a[0]) or 1e-9))
-
-    def iy(y0):
-        return lambda a, b: (a[0] + (b[0] - a[0]) * (y0 - a[1]) / ((b[1] - a[1]) or 1e-9), y0)
-    for ins, it in ((lambda p: p[0] >= 0, ix(0)), (lambda p: p[0] <= W, ix(W)),
-                    (lambda p: p[1] >= 0, iy(0)), (lambda p: p[1] <= H, iy(H))):
-        poly = clip(poly, ins, it)
-        if not poly:
-            return []
-    return poly
+_clip_poly, _poly_area = geom.clip_poly, geom.poly_area  # bendra geometrija – geom.py
 
 
 def _shards(W, H, seed=5):
@@ -1591,10 +1568,6 @@ def _shards(W, H, seed=5):
             if len(p) >= 3 and abs(_poly_area(p)) > W * H * 0.0004:
                 polys.append(p)
     return I, polys
-
-
-def _poly_area(p):
-    return 0.5 * sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p)))
 
 
 def _rotm(axis, ang):
