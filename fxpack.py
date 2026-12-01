@@ -191,6 +191,17 @@ def device_png(out_path, W, H):
     return out_path, (sx, sy, sw, sh)
 
 
+def _lead(a):
+    """Permatomi kadrai iki efekto pradžios (vietoj setpts poslinkio). Be jų ffmpeg overlay laukia pirmo efekto
+    kadro ir laiko atmintyje VISUS pagrindinio vaizdo kadrus iki efekto vietos (90 s video – keli GB, OOM)."""
+    return f"tpad=start_duration={a:.3f}:color=black@0" if a > 0 else "null"
+
+
+def _window(a, d):
+    """Maišoma tik efekto lange – likusiu metu permatomi kadrai nemaišomi (greičiau)."""
+    return f"enable='between(t,{max(0.0, a - 0.05):.3f},{a + d + 0.05:.3f})'"
+
+
 def pip_chains(inp, out, t, W, H, fps, device_path, box, name="pp"):
     """Kadras kadre: lango metu video sumažėja į prietaiso ekraną, aplink – sulietas tamsesnis tas pats vaizdas."""
     sx, sy, sw, sh = box
@@ -204,8 +215,8 @@ def pip_chains(inp, out, t, W, H, fps, device_path, box, name="pp"):
         f"[{name}bg][{name}sm]overlay={sx}:{sy}[{name}x]",
         f"movie='{device_path}',loop=loop=-1:size=1:start=0,fps={fps},trim=duration={d + 0.5:.3f},format=rgba[{name}dv]",
         f"[{name}x][{name}dv]overlay=0:0:shortest=1,format=yuva420p,fade=t=in:st=0:d=0.3:alpha=1,"
-        f"fade=t=out:st={d - 0.3:.3f}:d=0.3:alpha=1,setpts=PTS+{a:.3f}/TB[{name}o]",
-        f"[{name}m][{name}o]overlay=eof_action=pass:format=auto{out}",
+        f"fade=t=out:st={d - 0.3:.3f}:d=0.3:alpha=1,{_lead(a)}[{name}o]",
+        f"[{name}m][{name}o]overlay=eof_action=pass:format=auto:{_window(a, d)}{out}",
     ]
 
 
@@ -249,8 +260,8 @@ def reel_chains(inp, out, t, W, H, fps, png_path, name="rl"):
         "".join(f"[{name}{i}]" for i in range(n)) + f"vstack=inputs={n},pad={W}:ih:{bw}:0:black[{name}st]",
         f"movie='{png_path}',loop=loop=-1:size=1:start=0,fps={fps},trim=duration={d + 0.3:.3f},format=rgba[{name}h]",
         f"[{name}st][{name}h]overlay=0:0:shortest=1,crop={W}:{H}:0:'{span}*(0.5-0.5*cos(PI*min(t/{d:.3f}\\,1)))',"
-        f"gblur=sigma=0.5:sigmaV=9,format=yuva420p,setpts=PTS+{a:.3f}/TB[{name}o]",
-        f"[{name}m][{name}o]overlay=eof_action=pass:format=auto{out}",
+        f"gblur=sigma=0.5:sigmaV=9,format=yuva420p,{_lead(a)}[{name}o]",
+        f"[{name}m][{name}o]overlay=eof_action=pass:format=auto:{_window(a, d)}{out}",
     ]
 
 
