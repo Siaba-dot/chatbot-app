@@ -477,7 +477,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
             {bgOpen && bgId !== "none" && (
               <div className="hint" style={{ marginTop: 2, fontSize: 12, opacity: 0.7 }}>
                 ⚙️ {bgState === "on" ? "veikia" : bgState === "loading" ? "ruošiama" : "išjungta"}
-                {bgStats ? ` · ${bgStats.mode} · ${bgStats.fps} kadr./s · žmogus ${bgStats.person} %` : ""} · v{__BUILD__}
+                {bgStats ? ` · ${bgStats.mode} · ${bgStats.fps} kadr./s · žmogus ${bgStats.person} % · fonas ${bgStats.check}` : ""} · v{__BUILD__}
               </div>
             )}
             <input ref={bgFile} type="file" accept="image/*" hidden onChange={e => { pickOwnBg(e.target.files[0]); e.target.value = ""; }} />
