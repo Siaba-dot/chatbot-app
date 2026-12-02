@@ -102,8 +102,12 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
     mode = "CPU";
     segmenter = await loadSegmenter("CPU");
   }
-  const out = canvas();
+  const out = canvas();        // įrašui: tikras (neveidrodinis) vaizdas
   const ctx = out.getContext("2d");
+  const view = canvas();       // ekranui: žmogus veidrodiškai (kaip priekinė kamera), fonas – ne (užrašai neapversti)
+  const vctx = view.getContext("2d");
+  const bgCache = canvas();    // paruoštas fonas (spalva / nuotrauka) – piešiamas tik pasikeitus, ne kas kadrą
+  const bctx = bgCache.getContext("2d");
   const person = canvas();
   const pctx = person.getContext("2d");
   const maskC = canvas();
@@ -115,6 +119,7 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
   const segIn = canvas();      // modeliui – tik ta kadro dalis, kuri pateks į video (tikslesni kraštai)
   const segCtx = segIn.getContext("2d");
   let bg = BACKGROUNDS[0], img = null, prev = null, maskData = null, on = true, lastTs = 0, ratio = null;
+  let mirror = false, cacheKey = "", cacheImg = null;
   let checked = "–", fails = 0, switching = false, ready = false, emptyFrames = 0, coverage = 0, frames = 0, fps = 0, fpsT = 0;
 
   // GPU neveikia (klaida ar tuščia kaukė) – vieną kartą pereinama prie procesoriaus; neveikia ir jis – pranešama.
@@ -134,7 +139,7 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
     return [0, Math.round((h - rh) / 2), w, rh];
   }
 
-  function paintBackground(x, y, w, h) {
+  function paintBackground(ctx, x, y, w, h) {
     if (bg.kind === "solid") {  // švelnus šviesos ratas viduryje – kaip fotostudijoje
       const g = ctx.createRadialGradient(x + w / 2, y + h * 0.42, 0, x + w / 2, y + h * 0.42, Math.max(w, h) * 0.75);
       g.addColorStop(0, "#ffffff");
@@ -175,7 +180,8 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
     const d = maskData.data;
     let person = 0;
     for (let i = 0; i < conf.length; i++) {
-      const a = prev[i] * 0.35 + smooth(0.35, 0.8, conf[i]) * 0.65;  // mažiau mirgėjimo kraštuose
+      // Kraštas šiek tiek į vidų (0.5–0.9): neliks senojo fono apvado apie plaukus ir pečius
+      const a = prev[i] * 0.35 + smooth(0.5, 0.9, conf[i]) * 0.65;  // ir mažiau mirgėjimo kraštuose
       prev[i] = a;
       d[i * 4 + 3] = a * 255;
       if (conf[i] > 0.5) person++;
@@ -200,14 +206,29 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
     }
   }
 
+  // Ekrano vaizdas. Priekinė kamera rodoma veidrodiškai, bet fono nuotrauka – ne (kitaip užrašai apversti).
+  function drawView(w) {
+    if (!mirror) { vctx.drawImage(out, 0, 0); return; }
+    if (bg.kind === "blur") {                            // sulietas kameros fonas – apverčiamas kartu su žmogumi
+      vctx.setTransform(-1, 0, 0, 1, w, 0);
+      vctx.drawImage(out, 0, 0);
+    } else {
+      vctx.drawImage(bgCache, 0, 0);
+      vctx.setTransform(-1, 0, 0, 1, w, 0);
+      vctx.drawImage(person, 0, 0);
+    }
+    vctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
   function draw() {
     if (!on) return;
     requestAnimationFrame(draw);
     if (bg.kind === "none" || video.readyState < 2 || !video.videoWidth) return;
     const w = video.videoWidth, h = video.videoHeight;
     if (out.width !== w || out.height !== h) {
-      out.width = person.width = frame.width = w;
-      out.height = person.height = frame.height = h;
+      out.width = person.width = frame.width = view.width = bgCache.width = w;
+      out.height = person.height = frame.height = view.height = bgCache.height = h;
+      cacheKey = "";
     }
     const [rx, ry, rw, rh] = region(w, h);
     const k = 384 / Math.max(rw, rh);
@@ -242,9 +263,21 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
     pctx.globalCompositeOperation = "source-in";
     pctx.drawImage(frame, 0, 0);                          // žmogus – tik ten, kur kaukė (drobė, ne <video>)
     pctx.globalCompositeOperation = "source-over";
-    if (rw !== w || rh !== h) paintBackground(0, 0, w, h);  // šonai (į statų video nepatenka) – irgi naujas fonas
-    paintBackground(rx, ry, rw, rh);
+    if (bg.kind === "blur") {                            // sulietas savas fonas keičiasi kas kadrą
+      if (rw !== w || rh !== h) paintBackground(ctx, 0, 0, w, h);
+      paintBackground(ctx, rx, ry, rw, rh);
+    } else {
+      const key = `${bg.id}|${w}x${h}|${rx},${ry},${rw},${rh}`;
+      if (key !== cacheKey || cacheImg !== img) {
+        if (rw !== w || rh !== h) paintBackground(bctx, 0, 0, w, h);  // šonai (į statų video nepatenka) – irgi fonas
+        paintBackground(bctx, rx, ry, rw, rh);
+        cacheKey = key;
+        cacheImg = img;
+      }
+      ctx.drawImage(bgCache, 0, 0);
+    }
     ctx.drawImage(person, 0, 0);
+    drawView(w);
     if (frames % 30 === 0) selfCheck(rx, ry, rw, rh);
     frames++;
     const now = performance.now();
@@ -254,7 +287,7 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
   requestAnimationFrame(draw);
 
   return {
-    canvas: out,
+    canvas: view,  // rodoma ekrane (jau veidrodiška, jei reikia – CSS apvertimo nereikia)
     async setBackground(next, ownSrc) {  // paveikslėlis įkeliamas iš anksto – kad nemirgėtų kitas fonas
       const src = next.kind === "image" ? next.src : next.kind === "own" ? ownSrc : null;
       const nextImg = src ? await loadImage(src) : null;
@@ -262,6 +295,7 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
       bg = next;
     },
     setRatio(r) { ratio = r || null; },
+    setMirror(m) { mirror = !!m; },
     get mode() { return mode; },
     stats() { return { mode, fps: Math.round(fps), person: Math.round(coverage * 100), check: checked }; },  // būsenos eilutei     // null – visas kadras („Visas vaizdas“)
     stream(fps = 30) { return out.captureStream(fps); },

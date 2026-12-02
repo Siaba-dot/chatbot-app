@@ -182,7 +182,8 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
         });
         if (!stream.current || gen !== bgGen.current) { r.stop(); return; }  // kamera išjungta ar jau atšaukta
         bgr.current = r;
-        r.canvas.className = "rec-video" + (facing === "user" ? " mirror" : "");
+        r.canvas.className = "rec-video";
+        r.setMirror(facing === "user");
         r.canvas.style.objectFit = fit === "blur" ? "contain" : "cover";
         if (bgBox.current) bgBox.current.replaceChildren(r.canvas);
       }
@@ -212,7 +213,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   }, [bgOpen]);
   useEffect(() => {  // drobė rodoma taip pat kaip kameros vaizdas (veidrodis, kadro užpildymas)
     if (!bgr.current) return;
-    bgr.current.canvas.className = "rec-video" + (facing === "user" ? " mirror" : "");
+    bgr.current.setMirror(facing === "user");  // drobė pati veidrodiška (be CSS), kad fono užrašai nebūtų apversti
     bgr.current.canvas.style.objectFit = fit === "blur" ? "contain" : "cover";
     bgr.current.setRatio(fit === "blur" ? null : ratio);  // atskiriama tik ta dalis, kuri pateks į video
   }, [facing, fit, bgState]);
