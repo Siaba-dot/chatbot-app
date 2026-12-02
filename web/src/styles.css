@@ -497,7 +497,7 @@ video:fullscreen, video:-webkit-full-screen, .screen video:fullscreen { object-f
   .tool-nav .group { padding: 7px 4px; font-size: 13px; border-radius: 10px; }
   .tool-nav .groups { gap: 4px; }
 }
-.rec-bg { position: absolute; inset: 0; }
+.rec-bg { position: absolute; inset: 0; transform: translateZ(0); }  /* atskiras sluoksnis – Safari piešia virš <video> */
 .rec-bg canvas { position: absolute; inset: 0; }
 .rec-bg-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0, 0, 0, .6);
   color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 14px; text-align: center; }
