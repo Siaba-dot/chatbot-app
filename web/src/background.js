@@ -45,6 +45,12 @@ function loadSegmenter(delegate) {
   return segmenters[delegate];
 }
 
+// iPhone / iPad (visos naršyklės ten – Safari variklis) ir Safari: GPU kaukė ten nepatikima – iškart procesoriumi.
+const UA = typeof navigator !== "undefined" ? navigator.userAgent : "";
+export const PREFER_CPU = /iPad|iPhone|iPod/.test(UA) ||
+  (typeof navigator !== "undefined" && navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ||
+  /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(UA);
+
 const errText = e => (e && (e.message || e.name)) || String(e);
 
 function canvas(w = 1, h = 1) {
@@ -88,10 +94,11 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 
 /** Fono keitiklis vienam kameros <video>. onReady(mode) – pirmas sudėtas kadras; onError(tekstas) – neveikia. */
 export async function createBackgroundRenderer(video, { onReady = () => {}, onError = () => {} } = {}) {
-  let mode = "GPU", segmenter;
+  let mode = PREFER_CPU ? "CPU" : "GPU", segmenter;
   try {
-    segmenter = await loadSegmenter("GPU");
-  } catch {
+    segmenter = await loadSegmenter(mode);
+  } catch (e) {
+    if (mode === "CPU") throw e;
     mode = "CPU";
     segmenter = await loadSegmenter("CPU");
   }
@@ -106,7 +113,7 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
   const segIn = canvas();      // modeliui – tik ta kadro dalis, kuri pateks į video (tikslesni kraštai)
   const segCtx = segIn.getContext("2d");
   let bg = BACKGROUNDS[0], img = null, prev = null, maskData = null, on = true, lastTs = 0, ratio = null;
-  let fails = 0, switching = false, ready = false, emptyFrames = 0;
+  let fails = 0, switching = false, ready = false, emptyFrames = 0, coverage = 0, frames = 0, fps = 0, fpsT = 0;
 
   // GPU neveikia (klaida ar tuščia kaukė) – vieną kartą pereinama prie procesoriaus; neveikia ir jis – pranešama.
   function fallback(reason) {
@@ -164,15 +171,15 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
       prev = new Float32Array(mw * mh);
     }
     const d = maskData.data;
-    let peak = 0;
+    let person = 0;
     for (let i = 0; i < conf.length; i++) {
       const a = prev[i] * 0.35 + smooth(0.35, 0.8, conf[i]) * 0.65;  // mažiau mirgėjimo kraštuose
       prev[i] = a;
       d[i * 4 + 3] = a * 255;
-      if (conf[i] > peak) peak = conf[i];
+      if (conf[i] > 0.5) person++;
     }
     mctx.putImageData(maskData, 0, 0);
-    return peak > 0.5;  // ar kadre rastas žmogus
+    return person / conf.length;  // kokią kadro dalį užima žmogus
   }
 
   function draw() {
@@ -198,11 +205,13 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
       const res = segmenter.segmentForVideo(segIn, ts);
       const mask = res.confidenceMasks && res.confidenceMasks[0];
       if (!mask) throw new Error("tuščias atsakymas");
-      const found = updateMask(mask);
+      coverage = updateMask(mask);
       if (res.close) res.close();
       fails = 0;
-      emptyFrames = found ? 0 : emptyFrames + 1;
-      if (mode === "GPU" && !ready && emptyFrames > 45) { fallback("tuščia kaukė"); return; }  // GPU grąžina nulius
+      // Tikėtina kaukė: žmogus užima dalį kadro. 0 % arba ~100 % ilgą laiką – GPU grąžina netinkamą kaukę.
+      const plausible = coverage > 0.01 && coverage < 0.97;
+      emptyFrames = plausible ? 0 : emptyFrames + 1;
+      if (mode === "GPU" && emptyFrames > 45) { fallback("netinkama kaukė"); return; }
     } catch (e) {
       if (++fails >= 3) fallback(errText(e));
       return;
@@ -215,6 +224,9 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
     if (rw !== w || rh !== h) paintBackground(0, 0, w, h);  // šonai (į statų video nepatenka) – irgi naujas fonas
     paintBackground(rx, ry, rw, rh);
     ctx.drawImage(person, 0, 0);
+    frames++;
+    const now = performance.now();
+    if (now - fpsT > 1000) { fps = frames * 1000 / (now - fpsT || 1); frames = 0; fpsT = now; }
     if (!ready && (emptyFrames === 0 || mode === "CPU")) { ready = true; onReady(mode); }
   }
   requestAnimationFrame(draw);
@@ -228,7 +240,8 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
       bg = next;
     },
     setRatio(r) { ratio = r || null; },
-    get mode() { return mode; },     // null – visas kadras („Visas vaizdas“)
+    get mode() { return mode; },
+    stats() { return { mode, fps: Math.round(fps), person: Math.round(coverage * 100) }; },  // būsenos eilutei     // null – visas kadras („Visas vaizdas“)
     stream(fps = 30) { return out.captureStream(fps); },
     stop() { on = false; },
   };
