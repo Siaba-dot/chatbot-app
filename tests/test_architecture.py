@@ -19,7 +19,7 @@ LAYERS = {
     "reels_studio": 2,
     "engine": 3,
     "accounts": 4, "clips_ui": 4, "main": 4, "server": 4, "pages": 4,
-    "make_music": 0,
+    "make_music": 0, "make_backgrounds": 0,
 }
 FRAMEWORKS = {"streamlit", "fastapi", "starlette", "uvicorn"}
 FRAMEWORK_FREE_UP_TO = 3  # 0–3 sluoksniai – be žiniatinklio karkasų (juos galima naudoti ir be serverio)
