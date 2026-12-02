@@ -25,24 +25,27 @@ export const BACKGROUNDS = [
 
 export const findBackground = id => BACKGROUNDS.find(b => b.id === id) || BACKGROUNDS[0];
 
-let segmenterPromise = null;
+const segmenters = {};  // delegate ("GPU" | "CPU") -> Promise<ImageSegmenter>
+let filesPromise = null;
 
 // Modelis ir WebAssembly įkeliami tik pirmą kartą pasirinkus foną (kitiems puslapis nesunkėja).
-function loadSegmenter() {
-  if (!segmenterPromise) {
-    segmenterPromise = (async () => {
+// GPU – greičiau, bet kai kuriuose telefonuose (pvz. iPhone Safari) neveikia – tada procesoriumi (CPU).
+function loadSegmenter(delegate) {
+  if (!segmenters[delegate]) {
+    segmenters[delegate] = (async () => {
       const { FilesetResolver, ImageSegmenter } = await import("@mediapipe/tasks-vision");
-      const files = await FilesetResolver.forVisionTasks(`${BASE}mediapipe/wasm`);
-      const make = delegate => ImageSegmenter.createFromOptions(files, {
+      if (!filesPromise) filesPromise = FilesetResolver.forVisionTasks(`${BASE}mediapipe/wasm`);
+      return ImageSegmenter.createFromOptions(await filesPromise, {
         baseOptions: { modelAssetPath: `${BASE}models/selfie_segmenter.tflite`, delegate },
         runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false,
       });
-      try { return await make("GPU"); } catch { return await make("CPU"); }  // be WebGL – procesoriumi
     })();
-    segmenterPromise.catch(() => { segmenterPromise = null; });  // nepavyko – kitą kartą bandoma iš naujo
+    segmenters[delegate].catch(() => { delete segmenters[delegate]; filesPromise = null; });  // kitą kartą – iš naujo
   }
-  return segmenterPromise;
+  return segmenters[delegate];
 }
+
+const errText = e => (e && (e.message || e.name)) || String(e);
 
 function canvas(w = 1, h = 1) {
   const c = document.createElement("canvas");
@@ -83,9 +86,15 @@ export async function shrinkPhoto(file, max = 1600) {
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** Fono keitiklis vienam kameros <video>. bg – BACKGROUNDS įrašas, ownSrc – savos nuotraukos adresas. */
-export async function createBackgroundRenderer(video) {
-  const segmenter = await loadSegmenter();
+/** Fono keitiklis vienam kameros <video>. onReady(mode) – pirmas sudėtas kadras; onError(tekstas) – neveikia. */
+export async function createBackgroundRenderer(video, { onReady = () => {}, onError = () => {} } = {}) {
+  let mode = "GPU", segmenter;
+  try {
+    segmenter = await loadSegmenter("GPU");
+  } catch {
+    mode = "CPU";
+    segmenter = await loadSegmenter("CPU");
+  }
   const out = canvas();
   const ctx = out.getContext("2d");
   const person = canvas();
@@ -97,6 +106,16 @@ export async function createBackgroundRenderer(video) {
   const segIn = canvas();      // modeliui – tik ta kadro dalis, kuri pateks į video (tikslesni kraštai)
   const segCtx = segIn.getContext("2d");
   let bg = BACKGROUNDS[0], img = null, prev = null, maskData = null, on = true, lastTs = 0, ratio = null;
+  let fails = 0, switching = false, ready = false, emptyFrames = 0;
+
+  // GPU neveikia (klaida ar tuščia kaukė) – vieną kartą pereinama prie procesoriaus; neveikia ir jis – pranešama.
+  function fallback(reason) {
+    if (mode === "CPU") { on = false; onError(reason); return; }
+    switching = true;
+    loadSegmenter("CPU").then(s => { segmenter = s; mode = "CPU"; fails = 0; emptyFrames = 0; maskData = null; })
+      .catch(e => { on = false; onError(errText(e)); })
+      .finally(() => { switching = false; });
+  }
 
   // Matoma kadro dalis: statų video studija iškerpa iš kameros kadro vidurio (ratio = plotis / aukštis).
   function region(w, h) {
@@ -145,12 +164,15 @@ export async function createBackgroundRenderer(video) {
       prev = new Float32Array(mw * mh);
     }
     const d = maskData.data;
+    let peak = 0;
     for (let i = 0; i < conf.length; i++) {
       const a = prev[i] * 0.35 + smooth(0.35, 0.8, conf[i]) * 0.65;  // mažiau mirgėjimo kraštuose
       prev[i] = a;
       d[i * 4 + 3] = a * 255;
+      if (conf[i] > peak) peak = conf[i];
     }
     mctx.putImageData(maskData, 0, 0);
+    return peak > 0.5;  // ar kadre rastas žmogus
   }
 
   function draw() {
@@ -171,9 +193,20 @@ export async function createBackgroundRenderer(video) {
     segCtx.drawImage(video, rx, ry, rw, rh, 0, 0, segIn.width, segIn.height);
     const ts = Math.max(performance.now(), lastTs + 1);  // MediaPipe reikalauja didėjančio laiko
     lastTs = ts;
-    const res = segmenter.segmentForVideo(segIn, ts);
-    if (res.confidenceMasks && res.confidenceMasks[0]) updateMask(res.confidenceMasks[0]);
-    if (res.close) res.close();
+    if (switching) return;
+    try {
+      const res = segmenter.segmentForVideo(segIn, ts);
+      const mask = res.confidenceMasks && res.confidenceMasks[0];
+      if (!mask) throw new Error("tuščias atsakymas");
+      const found = updateMask(mask);
+      if (res.close) res.close();
+      fails = 0;
+      emptyFrames = found ? 0 : emptyFrames + 1;
+      if (mode === "GPU" && !ready && emptyFrames > 45) { fallback("tuščia kaukė"); return; }  // GPU grąžina nulius
+    } catch (e) {
+      if (++fails >= 3) fallback(errText(e));
+      return;
+    }
     pctx.globalCompositeOperation = "copy";
     pctx.imageSmoothingQuality = "high";
     pctx.drawImage(maskC, rx, ry, rw, rh);               // minkšti kraštai – padidinta kaukė
@@ -182,18 +215,20 @@ export async function createBackgroundRenderer(video) {
     if (rw !== w || rh !== h) paintBackground(0, 0, w, h);  // šonai (į statų video nepatenka) – irgi naujas fonas
     paintBackground(rx, ry, rw, rh);
     ctx.drawImage(person, 0, 0);
+    if (!ready && (emptyFrames === 0 || mode === "CPU")) { ready = true; onReady(mode); }
   }
   requestAnimationFrame(draw);
 
   return {
     canvas: out,
-    async setBackground(next, ownSrc) {
+    async setBackground(next, ownSrc) {  // paveikslėlis įkeliamas iš anksto – kad nemirgėtų kitas fonas
+      const src = next.kind === "image" ? next.src : next.kind === "own" ? ownSrc : null;
+      const nextImg = src ? await loadImage(src) : null;
+      img = nextImg;
       bg = next;
-      img = null;
-      if (next.kind === "image") img = await loadImage(next.src);
-      if (next.kind === "own" && ownSrc) img = await loadImage(ownSrc);
     },
-    setRatio(r) { ratio = r || null; },     // null – visas kadras („Visas vaizdas“)
+    setRatio(r) { ratio = r || null; },
+    get mode() { return mode; },     // null – visas kadras („Visas vaizdas“)
     stream(fps = 30) { return out.captureStream(fps); },
     stop() { on = false; },
   };

@@ -98,6 +98,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   const [ownBg, setOwnBg] = useState(() => load("recBgOwn", ""));  // sava fono nuotrauka (šiame įrenginyje)
   const [bgOpen, setBgOpen] = useState(false);
   const [bgState, setBgState] = useState("");                       // "" | loading | on
+  const [bgMode, setBgMode] = useState("");                         // GPU | CPU – kuo atskiriamas fonas
 
   const video = useRef(null);
   const stream = useRef(null);
@@ -115,6 +116,9 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   const bgr = useRef(null);   // fono keitiklis (drobė, kurią įrašome vietoj kameros vaizdo)
   const bgBox = useRef(null);
   const bgFile = useRef(null);
+  const bgWatch = useRef(null);
+  const bgReady = useRef(false);
+  const bgGen = useRef(0);    // nauja fono keitiklio karta – pavėlavęs senas paruošimas atmetamas
   const st = useRef({ rate, paused });
   st.current = { rate, paused };
 
@@ -144,9 +148,19 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
 
   // ---------- 🖼 fonas ----------
   function stopBg() {
+    bgGen.current += 1;
     if (bgr.current) bgr.current.stop();
     bgr.current = null;
+    bgReady.current = false;
+    clearTimeout(bgWatch.current);
     setBgState("");
+  }
+  function bgFailed(reason) {
+    stopBg();
+    setBgId("none");
+    save("recBg", "none");
+    setErr("Šiame įrenginyje fono pakeisti nepavyko (" + reason + "). Filmuoti galima ir be fono keitimo – " +
+           "arba pabandykite naujausioje Chrome naršyklėje.");
   }
   async function applyBg(id, own = ownBg) {
     const b = findBackground(id);
@@ -157,15 +171,21 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
     try {
       if (!bgr.current) {
         setBgState("loading");
-        const r = await createBackgroundRenderer(video.current);
-        if (!stream.current) { r.stop(); return; }  // kamera jau išjungta
+        setErr("");
+        const gen = ++bgGen.current;
+        clearTimeout(bgWatch.current);  // užstrigo įkėlimas ar piešimas – pasakoma aiškiai, o ne laukiama be galo
+        bgWatch.current = setTimeout(() => !bgReady.current && bgFailed("per ilgai ruošiama"), 25000);
+        const r = await createBackgroundRenderer(video.current, {
+          onReady: mode => { bgReady.current = true; clearTimeout(bgWatch.current); setBgMode(mode); setBgState("on"); },
+          onError: reason => bgFailed(reason),
+        });
+        if (!stream.current || gen !== bgGen.current) { r.stop(); return; }  // kamera išjungta ar jau atšaukta
         bgr.current = r;
         r.canvas.className = "rec-video" + (facing === "user" ? " mirror" : "");
         r.canvas.style.objectFit = fit === "blur" ? "contain" : "cover";
         if (bgBox.current) bgBox.current.replaceChildren(r.canvas);
       }
       await bgr.current.setBackground(b, own);
-      setBgState("on");
     } catch (e) {
       setErr("Fono pakeisti nepavyko: " + ((e && e.message) || e) + ". Filmuoti galima ir be fono keitimo.");
       setBgId("none");
@@ -439,7 +459,8 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
                 {ownBg && <button type="button" className="chip" onClick={() => bgFile.current && bgFile.current.click()}>↻ Kita nuotrauka</button>}
               </div>
             )}
-            {bgOpen && <div className="hint" style={{ marginTop: 4 }}>Fonas keičiamas jūsų įrenginyje – vaizdas niekur nesiunčiamas. Geriausia atrodo stovint ne prie pat sienos, gerai apšviestam.</div>}
+            {bgOpen && <div className="hint" style={{ marginTop: 4 }}>Fonas keičiamas jūsų įrenginyje – vaizdas niekur nesiunčiamas. Geriausia atrodo stovint ne prie pat sienos, gerai apšviestam.
+              {bgState === "on" && bgMode === "CPU" && " (Šiame įrenginyje fonas skaičiuojamas procesoriumi – gali būti lėčiau.)"}</div>}
             <input ref={bgFile} type="file" accept="image/*" hidden onChange={e => { pickOwnBg(e.target.files[0]); e.target.value = ""; }} />
           </div>
         )}
