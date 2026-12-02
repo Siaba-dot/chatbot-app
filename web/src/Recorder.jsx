@@ -216,6 +216,13 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
     bgr.current.canvas.style.objectFit = fit === "blur" ? "contain" : "cover";
     bgr.current.setRatio(fit === "blur" ? null : ratio);  // atskiriama tik ta dalis, kuri pateks į video
   }, [facing, fit, bgState]);
+  // iPhone (Safari) kameros <video> gali būti piešiamas virš drobės – todėl, kai fonas įjungtas, jis beveik
+  // permatomas (ne paslėptas: paslėpto Safari nebeatnaujina), o drobė visada įdedama iš naujo, jei dingo.
+  const bgOn = bgState === "on" && bgId !== "none";
+  function bgBoxRef(el) {
+    bgBox.current = el;
+    if (el && bgr.current && el.firstChild !== bgr.current.canvas) el.replaceChildren(bgr.current.canvas);
+  }
   function stopCrop() {
     if (crop.current) { crop.current.state.on = false; crop.current.out.getVideoTracks().forEach(t => t.stop()); crop.current = null; }
   }
@@ -419,8 +426,8 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
             {stage === "review"
               ? <video className="rec-video" src={blobUrl} controls playsInline autoPlay style={{ objectFit: fit === "blur" ? "contain" : "cover" }} />
               : <video ref={el => { video.current = el; if (el) attach(); }} className={"rec-video" + (facing === "user" ? " mirror" : "")}
-                       style={{ objectFit: fit === "blur" ? "contain" : "cover" }} muted playsInline autoPlay />}
-            {stage !== "review" && <div ref={bgBox} className="rec-bg" style={{ display: bgState === "on" && bgId !== "none" ? "" : "none" }} />}
+                       style={{ objectFit: fit === "blur" ? "contain" : "cover", opacity: bgOn ? 0.02 : 1 }} muted playsInline autoPlay />}
+            {stage !== "review" && <div ref={bgBoxRef} className="rec-bg" style={{ display: bgOn ? "" : "none" }} />}
             {bgState === "loading" && <div className="rec-bg-wait">Ruošiamas fonas… (pirmą kartą – kelios sekundės)</div>}
             {showPrompt && (
               <div className="prompter" ref={box}>

@@ -20,6 +20,11 @@
 	handle /api/* {
 		reverse_proxy api:8000
 	}
+	# Puslapis (index.html) visada tikrinamas iš naujo – kad telefonai (Safari) nerodytų senos versijos.
+	# /assets/* failų vardai keičiasi su kiekviena versija, todėl juos galima laikyti ilgai.
+	@page not path /assets/* /api/*
+	header @page Cache-Control "no-cache"
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
 	handle {
 		root * /srv/app
 		try_files {path} /index.html

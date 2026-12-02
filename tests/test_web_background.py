@@ -35,3 +35,12 @@ def test_camera_image_never_leaves_device():
     assert not re.search(r"\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|api\(", SRC)
     copy = open(os.path.join(WEB, "scripts", "copy-mediapipe.mjs"), encoding="utf-8").read()
     assert not re.search(r"https?://", copy)
+
+
+def test_app_page_is_never_stale():
+    """Telefonai (Safari) neturi rodyti senos programos versijos: index.html – „no-cache“, /assets – ilgam."""
+    caddy = open(os.path.join(ROOT, "deploy", "Caddyfile"), encoding="utf-8").read()
+    app = caddy[caddy.index("{$APP_DOMAIN}"):]
+    assert '@page not path /assets/* /api/*' in app
+    assert 'header @page Cache-Control "no-cache"' in app
+    assert 'header /assets/* Cache-Control "public, max-age=31536000, immutable"' in app
