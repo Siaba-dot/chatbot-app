@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { BACKGROUNDS, createBackgroundRenderer, findBackground, shrinkPhoto } from "./background.js";
+import { BACKGROUNDS, PREFER_CPU, createBackgroundRenderer, findBackground, shrinkPhoto } from "./background.js";
 
 // Filmavimas naršyklėje (kompiuterio ar telefono kamera) su sufleriu.
 // Sufleris slenka pagal teksto ilgį (~1,8 žodžio/s); 🐢/🐇 – jūsų tempas (įsimenamas).
@@ -99,6 +99,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   const [bgOpen, setBgOpen] = useState(false);
   const [bgState, setBgState] = useState("");                       // "" | loading | on
   const [bgMode, setBgMode] = useState("");                         // GPU | CPU – kuo atskiriamas fonas
+  const [bgStats, setBgStats] = useState(null);                     // būsenos eilutė (pagalbai, jei neveikia)
 
   const video = useRef(null);
   const stream = useRef(null);
@@ -204,6 +205,11 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   useEffect(() => {  // įjungus kamerą – grąžinamas paskutinis pasirinktas fonas
     if (stage === "live" && bgId !== "none" && !bgr.current) applyBg(bgId);
   }, [stage]);  // eslint-disable-line
+  useEffect(() => {  // būsena kas sekundę, kol atidarytas fono meniu
+    if (!bgOpen) return undefined;
+    const t = setInterval(() => setBgStats(bgr.current ? bgr.current.stats() : null), 1000);
+    return () => clearInterval(t);
+  }, [bgOpen]);
   useEffect(() => {  // drobė rodoma taip pat kaip kameros vaizdas (veidrodis, kadro užpildymas)
     if (!bgr.current) return;
     bgr.current.canvas.className = "rec-video" + (facing === "user" ? " mirror" : "");
@@ -460,7 +466,13 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
               </div>
             )}
             {bgOpen && <div className="hint" style={{ marginTop: 4 }}>Fonas keičiamas jūsų įrenginyje – vaizdas niekur nesiunčiamas. Geriausia atrodo stovint ne prie pat sienos, gerai apšviestam.
-              {bgState === "on" && bgMode === "CPU" && " (Šiame įrenginyje fonas skaičiuojamas procesoriumi – gali būti lėčiau.)"}</div>}
+              {bgState === "on" && bgMode === "CPU" && !PREFER_CPU && " (Šiame įrenginyje fonas skaičiuojamas procesoriumi – gali būti lėčiau.)"}</div>}
+            {bgOpen && bgId !== "none" && (
+              <div className="hint" style={{ marginTop: 2, fontSize: 12, opacity: 0.7 }}>
+                ⚙️ {bgState === "on" ? "veikia" : bgState === "loading" ? "ruošiama" : "išjungta"}
+                {bgStats ? ` · ${bgStats.mode} · ${bgStats.fps} kadr./s · žmogus ${bgStats.person} %` : ""} · v{__BUILD__}
+              </div>
+            )}
             <input ref={bgFile} type="file" accept="image/*" hidden onChange={e => { pickOwnBg(e.target.files[0]); e.target.value = ""; }} />
           </div>
         )}
