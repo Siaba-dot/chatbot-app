@@ -110,10 +110,12 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
   const mctx = maskC.getContext("2d");
   const small = canvas();      // suliejimui: sumažinta ir vėl padidinta kopija (veikia ir Safari)
   const sctx = small.getContext("2d");
+  const frame = canvas();      // kameros kadro kopija: iPhone Safari, piešdamas <video>, nepaiso maskavimo režimų
+  const fctx = frame.getContext("2d");
   const segIn = canvas();      // modeliui – tik ta kadro dalis, kuri pateks į video (tikslesni kraštai)
   const segCtx = segIn.getContext("2d");
   let bg = BACKGROUNDS[0], img = null, prev = null, maskData = null, on = true, lastTs = 0, ratio = null;
-  let fails = 0, switching = false, ready = false, emptyFrames = 0, coverage = 0, frames = 0, fps = 0, fpsT = 0;
+  let checked = "–", fails = 0, switching = false, ready = false, emptyFrames = 0, coverage = 0, frames = 0, fps = 0, fpsT = 0;
 
   // GPU neveikia (klaida ar tuščia kaukė) – vieną kartą pereinama prie procesoriaus; neveikia ir jis – pranešama.
   function fallback(reason) {
@@ -182,14 +184,30 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
     return person / conf.length;  // kokią kadro dalį užima žmogus
   }
 
+  // Savikontrolė būsenos eilutei: ten, kur kaukė rodo foną, rezultatas turi skirtis nuo kameros kadro.
+  function selfCheck(rx, ry, rw, rh) {
+    const mw = maskC.width, mh = maskC.height;
+    for (const [fx, fy] of [[0.04, 0.04], [0.96, 0.04], [0.04, 0.5], [0.96, 0.5]]) {
+      const mx = Math.floor(fx * mw), my = Math.floor(fy * mh);
+      if (!prev || prev[my * mw + mx] > 0.05) continue;  // čia žmogus – tikrinamas kitas taškas
+      const x = Math.floor(rx + fx * rw), y = Math.floor(ry + fy * rh);
+      try {
+        const a = ctx.getImageData(x, y, 1, 1).data, b = fctx.getImageData(x, y, 1, 1).data;
+        const diff = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+        checked = diff > 24 ? "✓" : "✗";
+      } catch { checked = "?"; }
+      return;
+    }
+  }
+
   function draw() {
     if (!on) return;
     requestAnimationFrame(draw);
     if (bg.kind === "none" || video.readyState < 2 || !video.videoWidth) return;
     const w = video.videoWidth, h = video.videoHeight;
     if (out.width !== w || out.height !== h) {
-      out.width = person.width = w;
-      out.height = person.height = h;
+      out.width = person.width = frame.width = w;
+      out.height = person.height = frame.height = h;
     }
     const [rx, ry, rw, rh] = region(w, h);
     const k = 384 / Math.max(rw, rh);
@@ -216,14 +234,18 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
       if (++fails >= 3) fallback(errText(e));
       return;
     }
-    pctx.globalCompositeOperation = "copy";
+    fctx.drawImage(video, 0, 0, w, h);                    // įprastas piešimas – veikia visur
+    pctx.globalCompositeOperation = "source-over";
+    pctx.clearRect(0, 0, w, h);                          // ne „copy“ – Safari jo ne visada paiso
     pctx.imageSmoothingQuality = "high";
     pctx.drawImage(maskC, rx, ry, rw, rh);               // minkšti kraštai – padidinta kaukė
     pctx.globalCompositeOperation = "source-in";
-    pctx.drawImage(video, 0, 0, w, h);
+    pctx.drawImage(frame, 0, 0);                          // žmogus – tik ten, kur kaukė (drobė, ne <video>)
+    pctx.globalCompositeOperation = "source-over";
     if (rw !== w || rh !== h) paintBackground(0, 0, w, h);  // šonai (į statų video nepatenka) – irgi naujas fonas
     paintBackground(rx, ry, rw, rh);
     ctx.drawImage(person, 0, 0);
+    if (frames % 30 === 0) selfCheck(rx, ry, rw, rh);
     frames++;
     const now = performance.now();
     if (now - fpsT > 1000) { fps = frames * 1000 / (now - fpsT || 1); frames = 0; fpsT = now; }
@@ -241,7 +263,7 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
     },
     setRatio(r) { ratio = r || null; },
     get mode() { return mode; },
-    stats() { return { mode, fps: Math.round(fps), person: Math.round(coverage * 100) }; },  // būsenos eilutei     // null – visas kadras („Visas vaizdas“)
+    stats() { return { mode, fps: Math.round(fps), person: Math.round(coverage * 100), check: checked }; },  // būsenos eilutei     // null – visas kadras („Visas vaizdas“)
     stream(fps = 30) { return out.captureStream(fps); },
     stop() { on = false; },
   };
