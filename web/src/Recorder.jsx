@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { BACKGROUNDS, createBackgroundRenderer, findBackground, shrinkPhoto } from "./background.js";
 
 // Filmavimas naršyklėje (kompiuterio ar telefono kamera) su sufleriu.
 // Sufleris slenka pagal teksto ilgį (~1,8 žodžio/s); 🐢/🐇 – jūsų tempas (įsimenamas).
@@ -93,6 +94,10 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   const [blobUrl, setBlobUrl] = useState("");
   const [sending, setSending] = useState(false);
   const [editing, setEditing] = useState(false);  // teksto keitimas įjungus kamerą (kamera neišjungiama)
+  const [bgId, setBgId] = useState(() => load("recBg", "none"));   // 🖼 filmavimo fonas (įsimenamas)
+  const [ownBg, setOwnBg] = useState(() => load("recBgOwn", ""));  // sava fono nuotrauka (šiame įrenginyje)
+  const [bgOpen, setBgOpen] = useState(false);
+  const [bgState, setBgState] = useState("");                       // "" | loading | on
 
   const video = useRef(null);
   const stream = useRef(null);
@@ -107,6 +112,9 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   const run = useRef(false);
   const timer = useRef(null);
   const crop = useRef(null);  // drobė, kuri iškerpa stačią kadrą iš gulsčios kameros
+  const bgr = useRef(null);   // fono keitiklis (drobė, kurią įrašome vietoj kameros vaizdo)
+  const bgBox = useRef(null);
+  const bgFile = useRef(null);
   const st = useRef({ rate, paused });
   st.current = { rate, paused };
 
@@ -130,14 +138,65 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   useEffect(() => { if (stage === "live" || stage === "rec") attach(); }, [stage]);  // eslint-disable-line
 
   function recordStream() {
-    return stream.current;
+    if (!bgr.current || bgId === "none") return stream.current;
+    return new MediaStream([...bgr.current.stream().getVideoTracks(), ...stream.current.getAudioTracks()]);
   }
+
+  // ---------- 🖼 fonas ----------
+  function stopBg() {
+    if (bgr.current) bgr.current.stop();
+    bgr.current = null;
+    setBgState("");
+  }
+  async function applyBg(id, own = ownBg) {
+    const b = findBackground(id);
+    if (b.kind === "own" && !own) { bgFile.current && bgFile.current.click(); return; }
+    setBgId(id);
+    save("recBg", id);
+    if (b.kind === "none") { if (bgr.current) await bgr.current.setBackground(b); setBgState(""); return; }
+    try {
+      if (!bgr.current) {
+        setBgState("loading");
+        const r = await createBackgroundRenderer(video.current);
+        if (!stream.current) { r.stop(); return; }  // kamera jau išjungta
+        bgr.current = r;
+        r.canvas.className = "rec-video" + (facing === "user" ? " mirror" : "");
+        r.canvas.style.objectFit = fit === "blur" ? "contain" : "cover";
+        if (bgBox.current) bgBox.current.replaceChildren(r.canvas);
+      }
+      await bgr.current.setBackground(b, own);
+      setBgState("on");
+    } catch (e) {
+      setErr("Fono pakeisti nepavyko: " + ((e && e.message) || e) + ". Filmuoti galima ir be fono keitimo.");
+      setBgId("none");
+      setBgState("");
+    }
+  }
+  async function pickOwnBg(f) {
+    if (!f) return;
+    try {
+      const src = await shrinkPhoto(f);
+      setOwnBg(src);
+      try { save("recBgOwn", src); } catch { /* per didelė įsiminti – naudojama tik šį kartą */ }
+      await applyBg("own", src);
+    } catch (e) { setErr(e.message); }
+  }
+  useEffect(() => {  // įjungus kamerą – grąžinamas paskutinis pasirinktas fonas
+    if (stage === "live" && bgId !== "none" && !bgr.current) applyBg(bgId);
+  }, [stage]);  // eslint-disable-line
+  useEffect(() => {  // drobė rodoma taip pat kaip kameros vaizdas (veidrodis, kadro užpildymas)
+    if (!bgr.current) return;
+    bgr.current.canvas.className = "rec-video" + (facing === "user" ? " mirror" : "");
+    bgr.current.canvas.style.objectFit = fit === "blur" ? "contain" : "cover";
+    bgr.current.setRatio(fit === "blur" ? null : ratio);  // atskiriama tik ta dalis, kuri pateks į video
+  }, [facing, fit, bgState]);
   function stopCrop() {
     if (crop.current) { crop.current.state.on = false; crop.current.out.getVideoTracks().forEach(t => t.stop()); crop.current = null; }
   }
 
   function stopAll() {
     stopCrop();
+    stopBg();
     run.current = false;
     clearInterval(timer.current);
     if (recorder.current && recorder.current.state !== "inactive") {
@@ -267,6 +326,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   function finishRec() {
     clearInterval(timer.current);
     stopCrop();
+    stopBg();
     run.current = false;
     const type = (recorder.current && recorder.current.mimeType) || (chunks.current[0] && chunks.current[0].type) || "video/webm";
     blob.current = new Blob(chunks.current, { type });
@@ -334,6 +394,8 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
               ? <video className="rec-video" src={blobUrl} controls playsInline autoPlay style={{ objectFit: fit === "blur" ? "contain" : "cover" }} />
               : <video ref={el => { video.current = el; if (el) attach(); }} className={"rec-video" + (facing === "user" ? " mirror" : "")}
                        style={{ objectFit: fit === "blur" ? "contain" : "cover" }} muted playsInline autoPlay />}
+            {stage !== "review" && <div ref={bgBox} className="rec-bg" style={{ display: bgState === "on" && bgId !== "none" ? "" : "none" }} />}
+            {bgState === "loading" && <div className="rec-bg-wait">Ruošiamas fonas… (pirmą kartą – kelios sekundės)</div>}
             {showPrompt && (
               <div className="prompter" ref={box}>
                 <div className="ptext" ref={text} style={{ fontSize: size }}>{script}</div>
@@ -361,6 +423,26 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
           </div>
         )}
 
+        {stage === "live" && !editing && (
+          <div style={{ margin: "8px 0 0", textAlign: "center", minWidth: 0, maxWidth: "100%" }}>
+            <button type="button" className="btn small" onClick={() => setBgOpen(o => !o)} aria-expanded={bgOpen}>
+              🖼 Fonas: {findBackground(bgId).label} {bgOpen ? "▴" : "▾"}
+            </button>
+            {bgOpen && (
+              <div className="chips bg-chips" style={{ margin: "8px 0 0" }}>
+                {BACKGROUNDS.map(b => (
+                  <button key={b.id} type="button" className={"chip" + (bgId === b.id ? " on" : "")} disabled={bgState === "loading"}
+                          onClick={() => applyBg(b.id)} title={b.kind === "own" ? "Pasirinkite nuotrauką iš telefono ar kompiuterio" : undefined}>
+                    {b.kind === "solid" && <span className="bg-dot" style={{ background: b.color }} />}{b.label}
+                  </button>
+                ))}
+                {ownBg && <button type="button" className="chip" onClick={() => bgFile.current && bgFile.current.click()}>↻ Kita nuotrauka</button>}
+              </div>
+            )}
+            {bgOpen && <div className="hint" style={{ marginTop: 4 }}>Fonas keičiamas jūsų įrenginyje – vaizdas niekur nesiunčiamas. Geriausia atrodo stovint ne prie pat sienos, gerai apšviestam.</div>}
+            <input ref={bgFile} type="file" accept="image/*" hidden onChange={e => { pickOwnBg(e.target.files[0]); e.target.value = ""; }} />
+          </div>
+        )}
         {onFitChange && stage !== "rec" && (
           <div className="chips" style={{ justifyContent: "center", margin: "8px 0 0" }}>
             {[["fill", "🔍 Užpildyti kadrą"], ["blur", "🖼 Visas vaizdas (be nukirpimo)"]].map(([k, l]) => (

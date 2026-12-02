@@ -244,8 +244,8 @@ textarea.input { resize: vertical; min-height: 70px; }
 .modal .card { width: 100%; max-width: 440px; }
 
 /* filmavimas */
-.rec-modal { place-items: start center; overflow-y: auto; }
-.rec-box { width: 100%; max-width: 560px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+.rec-modal { place-items: start center; overflow-y: auto; grid-template-columns: minmax(0, 1fr); }
+.rec-box { width: 100%; min-width: 0; max-width: 560px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 16px; margin: 20px 0; }
 .rec-stage { position: relative; border-radius: 14px; overflow: hidden; background: #000; max-height: 62vh; width: 100%; }
 .rec-video { width: 100%; height: 100%; object-fit: cover; }
@@ -497,3 +497,11 @@ video:fullscreen, video:-webkit-full-screen, .screen video:fullscreen { object-f
   .tool-nav .group { padding: 7px 4px; font-size: 13px; border-radius: 10px; }
   .tool-nav .groups { gap: 4px; }
 }
+.rec-bg { position: absolute; inset: 0; }
+.rec-bg canvas { position: absolute; inset: 0; }
+.rec-bg-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0, 0, 0, .6);
+  color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 14px; text-align: center; }
+.bg-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px;
+  border: 1px solid rgba(0, 0, 0, .25); }
+.bg-chips { justify-content: center; max-width: 100%; min-width: 0; }
+@media (max-width: 700px) { .bg-chips { justify-content: flex-start; } }
