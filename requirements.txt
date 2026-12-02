@@ -5,3 +5,4 @@ fastapi>=0.110
 uvicorn>=0.29
 python-multipart>=0.0.9
 opencv-python-headless==4.10.0.84
+onnxruntime>=1.17,<2  # 🖼 kokybiškas fono keitimas (bgswap.py)

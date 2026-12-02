@@ -19,6 +19,7 @@ import subprocess
 import tempfile
 
 import animations
+import bgswap
 import fxpack
 import reels_studio
 import video_editor
@@ -154,6 +155,7 @@ def options():
         "timeline_fx": list(fxpack.TIMELINE_KINDS),
         "accents": {"kinds": accents.KINDS, "variants": accents.VARIANTS, "category": accents.CATEGORY,
                     "len": accents.LEN},
+        "bg_quality": bgswap.available(),  # 🖼 kokybiškas fono keitimas serveryje (yra modelis)
         "defaults": DEFAULTS,
     }
 

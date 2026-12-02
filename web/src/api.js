@@ -44,7 +44,7 @@ export function upload(path, file, { recorded = false, onProgress, fields = {} }
     };
     xhr.onerror = () => reject(new ApiError(0, "Nutrūko ryšys"));
     const fd = new FormData();
-    fd.append("file", file, file.name || (recorded ? "irasas.webm" : "failas"));
+    if (file) fd.append("file", file, file.name || (recorded ? "irasas.webm" : "failas"));
     fd.append("recorded", recorded ? "true" : "false");
     Object.entries(fields).forEach(([k, v]) => fd.append(k, String(v)));
     xhr.send(fd);

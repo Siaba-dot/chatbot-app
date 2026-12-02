@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { api, fileUrl, upload, waitJob } from "./api.js";
 import Recorder from "./Recorder.jsx";
+import { findBackground } from "./background.js";
 import Broll from "./Broll.jsx";
 import Voice from "./Voice.jsx";
 import Trimmer from "./Trimmer.jsx";
@@ -164,6 +165,7 @@ export default function Editor({ id, user }) {
   // ---------- medžiaga ----------
   async function addFiles(files, recorded = false) {
     setError("");  // sena klaida nebeaktuali
+    let last = null;
     for (const f of files) {
       const key = Math.random().toString(36).slice(2);
       setUploads(u => [...u, { key, name: f.name, p: 0 }]);
@@ -174,16 +176,41 @@ export default function Editor({ id, user }) {
         setProj(p);
         setLines(null);
         setSaved(n => n + 1);
+        last = p;
       } catch (e) {
         setError(`„${f.name}“: ${e.message}`);
       } finally {
         setUploads(u => u.filter(o => o.key !== key));
       }
     }
+    return last;
   }
-  async function onRecorded(file, script) {
-    await addFiles([file], true);
+  async function onRecorded(file, script, bg) {
+    const p = await addFiles([file], true);
     if (script && !s.subtitle_text) set({ subtitle_text: script });  // be AI – titrai iš suflerio teksto
+    if (bg && p && p.clips.length) changeBackground(p.clips[p.clips.length - 1].id, bg);  // nelaukiama – fone
+  }
+  async function changeBackground(cid, bg) {  // 🖼 kokybiškas fono keitimas serveryje (kelios minutės)
+    try {
+      const own = bg.id === "own" && bg.own ? await (await fetch(bg.own)).blob() : null;
+      const j = await upload(`/projects/${id}/clips/${cid}/background`, own && new File([own], "fonas.jpg", { type: own.type }),
+                             { fields: { bg: bg.id } });
+      setJob(j);
+      await waitJob(j.id, setJob);
+      setProj(await api("/projects/" + id));
+      setLines(null);
+      setToast("Fonas pakeistas kokybiškai 🖼 – sukurkite peržiūrą");
+    } catch (e) {
+      if (e.status === 499) setToast("Fono keitimas sustabdytas ■");
+      else setError("Fono pakeisti nepavyko: " + e.message);
+    } finally { setJob(null); }
+  }
+  async function revertBackground(cid) {
+    try {
+      setProj(await api(`/projects/${id}/clips/${cid}/background`, { method: "DELETE" }));
+      setLines(null);
+      setToast("Grąžintas originalus fonas ↩");
+    } catch (e) { setError(e.message); }
   }
   async function onRecordedVoice(file, script) {  // 🎙 įrašas – tik įgarsinimui (jo garsas), ne video montažui
     const p = await upload(`/projects/${id}/voiceover_upload`, file, { fields: { script: script || "" } });
@@ -620,10 +647,13 @@ export default function Editor({ id, user }) {
               <div className="clips">
                 {proj.clips.map((c, i) => (
                   <div className="clip" key={c.id}>
-                    <img src={fileUrl(`/projects/${id}/clips/${c.id}/thumb`)} alt="" />
+                    <img src={fileUrl(`/projects/${id}/clips/${c.id}/thumb`, c.background ? "&bg=" + c.background : "")} alt="" />
                     <div className="info">
                       <b>{c.name}</b>
                       <span>{c.image ? "Nuotrauka" : c.trim ? `✂ ${fmtTime(c.trim[0])}–${fmtTime(c.trim[1])} (${(c.trim[1] - c.trim[0]).toFixed(1)} s)` : fmtTime(c.duration)} · {c.muted ? "🔇 nutildyta" : c.audio === "speech" ? "🎙 kalba" : c.audio === "silent" ? "🔈 be kalbos" : "be garso"}</span>
+                      {c.background && <span style={{ color: "var(--honey)" }}>🖼 {findBackground(c.background).label}
+                        <button type="button" className="btn small ghost" style={{ marginLeft: 6, padding: "0 8px" }} disabled={!!job}
+                                onClick={() => revertBackground(c.id)} title="Grąžinti originalų foną">↩</button></span>}
                       {c.sound && <span style={{ color: "var(--honey)" }}>{c.sound.kind === "music" ? `🎵 ${c.sound.track}` : c.sound.kind === "file" ? `${c.sound.voice ? "🎙" : "🎵"} ${c.sound.name}` : `🎙 „${c.sound.text.slice(0, 40)}${c.sound.text.length > 40 ? "…" : ""}“`}</span>}
                     </div>
                     {(c.auto || c.ai_scene) && user.veo && (
@@ -930,6 +960,7 @@ export default function Editor({ id, user }) {
                                 setToast(k === "none" ? "Kadro garsas pašalintas" : k === "voice" ? "Kadro įgarsinimas paruoštas 🎙" : k === "upvoice" ? "Balso įrašas pridėtas 🎙" : k === "upmusic" ? "Jūsų muzika pridėta 🎵" : k === "file" ? "Garsumas išsaugotas" : "Kadrui parinkta muzika 🎵"); }} />}
       {recording && <Recorder projectId={id} format={s.format} fit={s.fit || "fill"} onFitChange={v => set({ fit: v })}
         onClose={() => setRecording(false)} onRecorded={onRecorded} onVoice={onRecordedVoice} voiceFirst={recording === "voice"}
+        bgQuality={!!opts.bg_quality}
         presets={[{ label: "Įgarsinimo tekstas", text: (s.voiceover || {}).text }, { label: "Titrų tekstas", text: s.subtitle_text }]} />}
     </div>
   );

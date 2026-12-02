@@ -119,6 +119,10 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
   const segIn = canvas();      // modeliui – tik ta kadro dalis, kuri pateks į video (tikslesni kraštai)
   const segCtx = segIn.getContext("2d");
   let bg = BACKGROUNDS[0], img = null, prev = null, maskData = null, on = true, lastTs = 0, ratio = null;
+  // Gylio efektas: švelnus šešėlis už žmogaus ir šviesos kraštelis – atrodo, kad stovima fone, o ne „įklijuota“.
+  const shadowC = canvas(), shCtx = shadowC.getContext("2d");
+  const glowC = canvas(), glCtx = glowC.getContext("2d");
+  let reg = [0, 0, 1, 1];
   let mirror = false, cacheKey = "", cacheImg = null;
   let checked = "–", fails = 0, switching = false, ready = false, emptyFrames = 0, coverage = 0, frames = 0, fps = 0, fpsT = 0;
 
@@ -180,8 +184,12 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
     const d = maskData.data;
     let person = 0;
     for (let i = 0; i < conf.length; i++) {
-      // Kraštas šiek tiek į vidų (0.5–0.9): neliks senojo fono apvado apie plaukus ir pečius
-      const a = prev[i] * 0.35 + smooth(0.5, 0.9, conf[i]) * 0.65;  // ir mažiau mirgėjimo kraštuose
+      // Kraštas šiek tiek į vidų (0.5–0.9): neliks senojo fono apvado apie plaukus ir pečius.
+      // Ramiai stovint kraštas sulyginamas su ankstesniu kadru (mažiau mirga), o pajudėjus – seka iškart
+      // (neatsilieka „šešėlis“).
+      const now = smooth(0.5, 0.9, conf[i]);
+      const k = Math.min(1, 0.55 + Math.abs(now - prev[i]) * 1.8);
+      const a = prev[i] + (now - prev[i]) * k;
       prev[i] = a;
       d[i * 4 + 3] = a * 255;
       if (conf[i] > 0.5) person++;
@@ -206,6 +214,25 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
     }
   }
 
+  function tint(c, cctx, color, div) {  // mažesnis siluetas – padidintas jis tampa minkštas (suliejimas be ctx.filter)
+    c.width = Math.max(8, Math.round(maskC.width / div));
+    c.height = Math.max(8, Math.round(maskC.height / div));
+    cctx.globalCompositeOperation = "source-over";
+    cctx.clearRect(0, 0, c.width, c.height);
+    cctx.drawImage(maskC, 0, 0, c.width, c.height);
+    cctx.globalCompositeOperation = "source-in";
+    cctx.fillStyle = color;
+    cctx.fillRect(0, 0, c.width, c.height);
+    cctx.globalCompositeOperation = "source-over";
+  }
+
+  function depth(target) {
+    const [rx, ry, rw, rh] = reg;
+    target.imageSmoothingQuality = "high";
+    target.drawImage(shadowC, rx + rw * 0.025, ry + rh * 0.015, rw * 1.01, rh * 1.01);         // šešėlis
+    target.drawImage(glowC, rx - rw * 0.015, ry - rh * 0.012, rw * 1.03, rh * 1.024);          // šviesos kraštelis
+  }
+
   // Ekrano vaizdas. Priekinė kamera rodoma veidrodiškai, bet fono nuotrauka – ne (kitaip užrašai apversti).
   function drawView(w) {
     if (!mirror) { vctx.drawImage(out, 0, 0); return; }
@@ -215,6 +242,7 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
     } else {
       vctx.drawImage(bgCache, 0, 0);
       vctx.setTransform(-1, 0, 0, 1, w, 0);
+      depth(vctx);
       vctx.drawImage(person, 0, 0);
     }
     vctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -275,6 +303,10 @@ export async function createBackgroundRenderer(video, { onReady = () => {}, onEr
         cacheImg = img;
       }
       ctx.drawImage(bgCache, 0, 0);
+      reg = [rx, ry, rw, rh];
+      tint(shadowC, shCtx, "rgba(25, 16, 10, 0.3)", 10);
+      tint(glowC, glCtx, "rgba(255, 250, 240, 0.35)", 6);
+      depth(ctx);
     }
     ctx.drawImage(person, 0, 0);
     drawView(w);
