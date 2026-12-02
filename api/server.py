@@ -1540,7 +1540,7 @@ def _public(proj):
     """Projekto vaizdas naršyklei – be vidinių failų kelių."""
     p = dict(proj)
     p["clips"] = [{k: ({kk: vv for kk, vv in v.items() if kk != "path"} if k == "sound" and isinstance(v, dict) else v)
-                   for k, v in c.items() if k not in ("path",)} for c in proj.get("clips", [])]
+                   for k, v in c.items() if k not in ("path", "orig_path")} for c in proj.get("clips", [])]
     p["broll"] = [{k: v for k, v in b.items() if k not in ("path",)} for b in proj.get("broll", [])]
     p.setdefault("prepared", False)
     p.setdefault("words", None)
@@ -1643,9 +1643,10 @@ def upload_clip(pid: str, file: UploadFile = File(...), recorded: bool = Form(Fa
 def delete_clip(pid: str, cid: str, user=Depends(current_user)):
     proj = _load(user, pid)
     for c in [c for c in proj["clips"] if c["id"] == cid]:
-        shared = any(o["path"] == c["path"] for o in proj["clips"] if o["id"] != cid)  # padalintas įrašas
-        if not shared and c["path"].startswith(_pdir(user, pid)) and os.path.exists(c["path"]):
-            os.unlink(c["path"])
+        for f in {c["path"], c.get("orig_path") or c["path"]}:  # ir originalas (jei fonas keistas)
+            shared = any(f in (o["path"], o.get("orig_path")) for o in proj["clips"] if o["id"] != cid)  # padalintas
+            if not shared and f.startswith(_pdir(user, pid)) and os.path.exists(f):
+                os.unlink(f)
     proj["clips"] = [c for c in proj["clips"] if c["id"] != cid]
     proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     _save(user, proj)
@@ -1803,6 +1804,103 @@ def split_clip(pid: str, cid: str, body: SplitBody, user=Depends(current_user)):
     c["trim"] = [round(a, 3), round(body.at, 3)]
     i = proj["clips"].index(c)
     proj["clips"].insert(i + 1, second)
+    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
+    _save(user, proj)
+    return _public(proj)
+
+
+# ---------- 🖼 kokybiškas fono keitimas (serveryje, po filmavimo) ----------
+BG_OWN_MAX = 15 * 1024 * 1024
+
+
+def _run_background(jid, user, pid, cid, bg, own):
+    import bgswap
+    out = None
+    try:
+        c = _clip(_load(user, pid), cid)
+        src = c.get("orig_path") or c["path"]  # visada iš originalo – fonas keičiamas ne ant jau pakeisto
+        out = os.path.join(_pdir(user, pid), "clips", f"{cid}_bg_{uuid.uuid4().hex[:6]}.mp4")
+        _job_update(jid, message="Keičiamas fonas…", progress=0.02)
+        bgswap.replace(src, out, bg, own, progress=lambda x: _job_update(jid, progress=round(x, 3)))
+        with _jobs_lock:  # projektas galėjo pasikeisti, kol dirbome – įrašomas tik šio klipo laukas
+            proj = _load(user, pid)
+            c = next((c for c in proj["clips"] if c["id"] == cid), None)
+            if not c:
+                raise ValueError("Įrašas jau pašalintas")
+            old = c["path"] if c.get("orig_path") else None
+            c.setdefault("orig_path", c["path"])
+            c["path"], c["background"] = out, bg
+            proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
+            _save(user, proj)
+        if old and old != out and not any(o["path"] == old for o in proj["clips"]) and os.path.exists(old):
+            os.unlink(old)  # ankstesnis pakeistas fonas nebereikalingas
+        out = None
+        _job_update(jid, status="done", progress=1.0, message="Fonas pakeistas", result={"background": bg})
+    except JobCancelled:
+        _finish_cancelled(jid)
+    except Exception as e:
+        traceback.print_exc()
+        _job_update(jid, status="error", message=str(e)[:300])
+    finally:
+        if out and os.path.exists(out):
+            os.unlink(out)
+
+
+@app.post("/api/projects/{pid}/clips/{cid}/background")
+def clip_background(pid: str, cid: str, bg: str = Form(...), file: UploadFile | None = File(None),
+                    user=Depends(current_user)):
+    """🖼 Pakeisti įrašo foną kokybiškai (video modeliu serveryje). Sava nuotrauka – kaip `file`."""
+    import bgswap
+    proj = _load(user, pid)
+    _clip(proj, cid)
+    if bg not in bgswap.BACKGROUNDS:
+        raise HTTPException(400, "Tokio fono nėra")
+    if not bgswap.available():
+        raise HTTPException(400, "Kokybiškas fono keitimas šiame serveryje neįdiegtas")
+    own = None
+    if bg == "own":
+        if file is None:
+            raise HTTPException(400, "Pasirinkite savo nuotrauką")
+        data = file.file.read(BG_OWN_MAX + 1)
+        if len(data) > BG_OWN_MAX:
+            raise HTTPException(413, "Nuotrauka per didelė (iki 15 MB)")
+        try:
+            import io
+            from PIL import Image as _Image
+            img = _Image.open(io.BytesIO(data)).convert("RGB")
+            img.thumbnail((2400, 2400))
+        except Exception:
+            raise HTTPException(400, "Nuotraukos nepavyko atidaryti – pasirinkite JPG ar PNG")
+        own = os.path.join(_pdir(user, pid), f"bg_{cid}.jpg")  # vardas – tik iš serverio sukurto id
+        img.save(own, quality=90)
+    with _jobs_lock:
+        if any(j["user"] == user["username"] and j["kind"] == "background" and j["status"] in ("queued", "running")
+               and j["id"] not in _cancelled for j in _jobs.values()):
+            raise HTTPException(429, "Palaukite, kol bus pakeistas ankstesnio įrašo fonas")
+        jid = uuid.uuid4().hex[:12]
+        _jobs[jid] = {"id": jid, "user": user["username"], "project": pid, "kind": "background", "status": "queued",
+                      "progress": 0.0, "message": "Eilėje…", "created": time.time(), "result": None}
+
+    def run():
+        if jid in _cancelled:
+            return
+        _job_update(jid, status="running", message="Pradedu…")
+        _run_background(jid, user, pid, cid, bg, own)
+    _pool.submit(run)
+    return _jobs[jid]
+
+
+@app.delete("/api/projects/{pid}/clips/{cid}/background")
+def clip_background_revert(pid: str, cid: str, user=Depends(current_user)):
+    """↩ Grąžinti originalų foną."""
+    proj = _load(user, pid)
+    c = _clip(proj, cid)
+    if not c.get("orig_path"):
+        raise HTTPException(400, "Šio įrašo fonas nekeistas")
+    old, c["path"] = c["path"], c.pop("orig_path")
+    c.pop("background", None)
+    if not any(o["path"] == old for o in proj["clips"]) and os.path.exists(old):
+        os.unlink(old)
     proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     _save(user, proj)
     return _public(proj)

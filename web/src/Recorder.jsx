@@ -80,7 +80,7 @@ function ScriptEditor({ script, setScript, presets = [], rows = 6, setMsg }) {
 }
 
 export default function Recorder({ projectId, format = "9:16", fit = "fill", onFitChange, onClose, onRecorded, onVoice, voiceFirst = false,
-                                   presets = [] }) {
+                                   presets = [], bgQuality = false }) {
   const ratio = RATIOS[format] || 9 / 16;   // plotis / aukštis – kaip bus filmuojama
   const [stage, setStage] = useState("setup");       // setup | live | rec | review
   const [script, setScript] = useState(() => load("script_" + projectId, ""));
@@ -143,7 +143,8 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   useEffect(() => { if (stage === "live" || stage === "rec") attach(); }, [stage]);  // eslint-disable-line
 
   function recordStream() {
-    if (!bgr.current || bgId === "none") return stream.current;
+    // Serveris foną pakeis kokybiškai – įrašomas tikras kameros vaizdas (fonas ekrane – tik peržiūra).
+    if (!bgr.current || bgId === "none" || bgQuality) return stream.current;
     return new MediaStream([...bgr.current.stream().getVideoTracks(), ...stream.current.getAudioTracks()]);
   }
 
@@ -370,7 +371,8 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
     setBlobUrl(URL.createObjectURL(blob.current));
     setStage("review");
     setMsg(onVoice ? "Peržiūrėkite įrašą. Pasirinkite, kur jį naudoti: kaip video montažui ar tik kaip įgarsinimą (balsą)."
-      : "Peržiūrėkite įrašą. Jei tinka – spauskite „Pridėti šį įrašą“.");
+      : "Peržiūrėkite įrašą. Jei tinka – spauskite „Pridėti šį įrašą“." +
+        (bgQuality && bgId !== "none" ? " Čia dar matosi tikras fonas – pridėjus įrašą, serveris jį pakeis kokybiškai." : ""));
   }
   function recFile() {
     const ext = blob.current.type.includes("mp4") ? ".mp4" : ".webm";
@@ -380,7 +382,8 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   async function use(asVoice) {  // asVoice – įrašas naudojamas kaip įgarsinimas (tik garsas), ne video montažui
     setSending(true);
     try {
-      await (asVoice ? onVoice : onRecorded)(recFile(), script.trim());
+      const bg = !asVoice && bgQuality && bgId !== "none" ? { id: bgId, own: bgId === "own" ? ownBg : "" } : null;
+      await (asVoice ? onVoice : onRecorded)(recFile(), script.trim(), bg);
       onClose();
     } catch (e) {
       setErr(e.message);
@@ -473,7 +476,9 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
                 {ownBg && <button type="button" className="chip" onClick={() => bgFile.current && bgFile.current.click()}>↻ Kita nuotrauka</button>}
               </div>
             )}
-            {bgOpen && <div className="hint" style={{ marginTop: 4 }}>Fonas keičiamas jūsų įrenginyje – vaizdas niekur nesiunčiamas. Geriausia atrodo stovint ne prie pat sienos, gerai apšviestam.
+            {bgOpen && <div className="hint" style={{ marginTop: 4 }}>{bgQuality
+                ? "Ekrane – greita peržiūra. Įraše fonas bus pakeistas serveryje kokybiškai (užtrunka kelias minutes). "
+                : "Fonas keičiamas jūsų įrenginyje – vaizdas niekur nesiunčiamas. "}Geriausia atrodo stovint ne prie pat sienos, gerai apšviestam.
               {bgState === "on" && bgMode === "CPU" && !PREFER_CPU && " (Šiame įrenginyje fonas skaičiuojamas procesoriumi – gali būti lėčiau.)"}</div>}
             {bgOpen && bgId !== "none" && (
               <div className="hint" style={{ marginTop: 2, fontSize: 12, opacity: 0.7 }}>
