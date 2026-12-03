@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import tempfile
 
+import aitheme
 import animations
 import bgswap
 import fxpack
@@ -58,7 +59,8 @@ DEFAULTS = {
     "jcut": False,             # J perėjimas: kito kadro garsas prasideda truputį anksčiau už vaizdą
     "bubbles": False,
     "anims": {"logos": True, "stickers": False, "marks": False, "cards": False, "phone": False, "fx": False,
-              "intro": False, "outro": False},
+              "intro": False, "outro": False, "checklist": False},
+    "prompt_card": {"on": False, "text": "", "word": "PROMPT"},  # 📋 prompto kortelė pabaigoje (DI temai)
     "gfx_kinds": [],
     "fx_items": [],            # 🎯 efektai laiko juostoje: [{"id", "kind", "t" – sekundė peržiūroje}]
     "music": None,             # pavadinimas iš music_library() arba None
@@ -108,7 +110,10 @@ def settings_with_defaults(settings):
         else tpl["accent"]
     s["color"] = s["color"] if s["color"] in reels_studio.COLOR_FILTERS else tpl["color"]
     s["effects"] = [e for e in s["effects"] if e in reels_studio.EFFECTS]
-    s["gfx_kinds"] = [k for k in s["gfx_kinds"] if k in fxpack.KINDS]
+    s["gfx_kinds"] = [k for k in s["gfx_kinds"] if k in fxpack.KINDS or k in aitheme.KINDS]
+    pc = (settings or {}).get("prompt_card") if isinstance((settings or {}).get("prompt_card"), dict) else {}
+    s["prompt_card"] = {"on": bool(pc.get("on")), "text": str(pc.get("text") or "")[:400],
+                        "word": str(pc.get("word") or "PROMPT")[:16]}
     items = []
     for it in s["fx_items"] if isinstance(s["fx_items"], list) else []:
         try:
@@ -152,7 +157,9 @@ def options():
         "gemini_voices": GEMINI_VOICES,
         "broll_modes": BROLL_MODES,
         "stickers": animations.STICKERS, "marks": animations.MARKS, "fx": animations.FX,
-        "gfx": {k: v if isinstance(v, str) else v.get("title", k) for k, v in fxpack.KINDS.items()},
+        "gfx": dict({k: v if isinstance(v, str) else v.get("title", k) for k, v in fxpack.KINDS.items()},
+                    **aitheme.KINDS),
+        "ai_gfx": list(aitheme.KINDS),  # 🤖 DI ir automatizavimo grafika
         "timeline_fx": list(fxpack.TIMELINE_KINDS),
         "accents": {"kinds": accents.KINDS, "variants": accents.VARIANTS, "category": accents.CATEGORY,
                     "len": accents.LEN},
@@ -846,7 +853,8 @@ def _to_src(t, keep):
     return keep[-1][1] if keep else t
 
 
-BROLL_MODES = {"card": "Kortelė – matotės ir jūs", "split": "Pusė ekrano", "full": "Visas kadras"}
+BROLL_MODES = {"card": "Kortelė – matotės ir jūs", "split": "Pusė ekrano", "full": "Visas kadras",
+               "device": "📱 Ekrano įrašas telefone / kompiuteryje"}
 
 
 def _card_images(cw, ch, tmp):
@@ -985,7 +993,7 @@ def overlay_broll(src, out_path, items, keep=None, speed=1.0, fade=0.25):
             chains.append(f"[{fi}:v]format=rgba,fps={fps},{fades}[f{n}]")
             chains.append(f"[{last}][f{n}]overlay={x - off}:{y - off}:eof_action=pass:format=auto[p{n}]")
             chains.append(f"[p{n}][b{n}]overlay={x}:{y}:eof_action=pass:format=auto[o{n}]")
-        elif mode == "split":  # intarpas – viena pusė, jūs (veido sritis) – kita
+        elif mode in ("split", "device"):  # intarpas – viena pusė, jūs (veido sritis) – kita
             en = f"enable='between(t,{t0:.3f},{t0 + d:.3f})'"
             if tall:
                 bw, bh, sx, sy, ox, oy = W, even(H / 2), 0, even(H * 0.12), 0, even(H / 2)
@@ -993,8 +1001,18 @@ def overlay_broll(src, out_path, items, keep=None, speed=1.0, fade=0.25):
                 bw, bh, sx, sy, ox, oy = even(W / 2), H, even(W / 4), 0, even(W / 2), 0
             chains.append(f"[{last}]split[a{n}][s{n}];[s{n}]crop={bw}:{bh}:{sx}:{sy}[sp{n}];"
                           f"[a{n}][sp{n}]overlay={ox}:{oy}:{en}[q{n}]")
-            chains.append(f"{base}scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},"
-                          f"format=yuva420p,{fades}[b{n}]")
+            if mode == "device":  # 📱 ekrano įrašas telefono (stačias) ar kompiuterio (gulsčias) rėmelyje
+                bi_ = video_editor.probe(it["path"])
+                panel = os.path.join(tmp, f"device{n}.png")
+                px, py, pw_, ph_ = aitheme.device_panel(bw, bh, bi_["height"] >= bi_["width"], panel)
+                cmd += ["-loop", "1", "-t", f"{d:.3f}", "-i", panel]
+                k += 1
+                chains.append(f"{base}scale={pw_}:{ph_}:force_original_aspect_ratio=increase,crop={pw_}:{ph_},"
+                              f"pad={bw}:{bh}:{px}:{py}:black,setsar=1[dv{n}];[{k}:v]format=rgba,fps={fps}[dp{n}];"
+                              f"[dv{n}][dp{n}]overlay=0:0,format=yuva420p,{fades}[b{n}]")
+            else:
+                chains.append(f"{base}scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},"
+                              f"format=yuva420p,{fades}[b{n}]")
             chains.append(f"[q{n}][b{n}]overlay=0:0:eof_action=pass:format=auto[o{n}]")
         else:
             chains.append(f"{base}scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},format=yuva420p,"
@@ -1107,17 +1125,20 @@ def anim_spec(words, s, client=None, cuts=(), mentions=()):
     mentions – vartotojo logotipai [{"id", "words", "path"}]: parodomi, kai ištariami (🏷)."""
     an = s["anims"]
     logo_items = logos.find_mentions(words, mentions) if an.get("logos") and mentions else []
-    if not (any(v for k, v in an.items() if k != "logos") or s["gfx_kinds"] or s.get("fx_items") or logo_items):
+    prompt = aitheme.prompt_item(words, s.get("prompt_card"))
+    if not (any(v for k, v in an.items() if k != "logos") or s["gfx_kinds"] or s.get("fx_items") or logo_items
+            or prompt):
         return None
     words = list(words or [])
     plan = {}
-    if words and any(an[k] for k in ("stickers", "marks", "cards", "phone", "fx")):
+    if words and any(an.get(k) for k in ("stickers", "marks", "cards", "phone", "fx", "checklist")):
         if client is not None:
             plan = _safe(animations.ai_plan, client, words, reels_studio._ai_json) or {}
         if not any(plan.values()):
             plan = animations.auto_plan(words)
     gfx = []
-    auto_kinds = [k for k in s["gfx_kinds"] if k not in ("gold3d", "shatter3d")]
+    ai_kinds = [k for k in s["gfx_kinds"] if k in aitheme.KINDS]
+    auto_kinds = [k for k in s["gfx_kinds"] if k not in ("gold3d", "shatter3d") and k not in aitheme.KINDS]
     limit = min(10, max(4, len(s["gfx_kinds"])))  # kiekviena pasirinkta grafika – bent kartą
     if auto_kinds and words:
         busy = list(plan.get("phone", []) if an["phone"] else [])
@@ -1127,6 +1148,10 @@ def anim_spec(words, s, client=None, cuts=(), mentions=()):
         missing = [k for k in auto_kinds if k not in {g["kind"] for g in gfx}]
         if missing:  # AI ar taisyklės kai kurių neparinko – sudedam likusius į laisvas vietas
             gfx += fxpack.auto_plan(words, missing, busy + [g["t"] for g in gfx], limit=limit, gap=3.0, fill=True)
+    if ai_kinds and words:  # 🤖 DI grafika – kai apie tai kalbama (pirmenybė prieš kitą grafiką tuo metu)
+        ai = aitheme.auto_plan(words, ai_kinds, [g["t"] for g in gfx if g["kind"] in fxpack.SPIN_KINDS])
+        gfx = sorted([g for g in gfx if all(abs(g["t"] - a["t"]) >= aitheme.LEN[a["kind"]] + 0.3 for a in ai)] + ai,
+                     key=lambda g: g["t"])
     gfx = [g for g in gfx if g.get("kind") != "gold3d"]
     if "gold3d" in s["gfx_kinds"] and words:  # ✨ auksinės raidės – visada su pirmu ištartu žodžiu
         t0 = words[0][1]
@@ -1152,13 +1177,16 @@ def anim_spec(words, s, client=None, cuts=(), mentions=()):
         win = [(g["t"], g["t"] + float(g.get("dur") or fxpack.LEN.get(g["kind"], 2.5)) * s.get("speed", 1.0)) for g in tl]
         gfx = sorted(tl + [g for g in gfx if all(not (a - 0.5 <= g["t"] <= b + 0.5) for a, b in win)],
                      key=lambda g: g["t"])
+    if prompt:  # 📋 prompto kortelė – paskutinės sekundės, kita grafika tuo metu nededama
+        gfx = [g for g in gfx if g["t"] + float(fxpack.LEN.get(g["kind"], 2.5)) < prompt["t"]] + [prompt]
     if logo_items:  # 🏷 paminėtas logotipas – tiksliai tą akimirką; kiti efektai tuo metu nededami
         gfx = sorted([g for g in gfx if all(abs(g["t"] - m["t"]) >= logos.LEN + 0.3 for m in logo_items)]
                      + logo_items, key=lambda g: g["t"])
     if gfx and plan.get("fx"):
         plan = dict(plan, fx=[(t, k) for t, k in plan["fx"] if all(abs(t - g["t"]) >= 2.8 for g in gfx)])
-    return {"gfx": gfx, "plan": {k: plan.get(k, []) if an[k] else [] for k in
-                                 ("stickers", "marks", "cards", "phone", "fx")},
+    return {"gfx": gfx, "plan": {k: plan.get(k, []) if an[k] or (k == "cards" and an.get("checklist")) else []
+                                 for k in ("stickers", "marks", "cards", "phone", "fx")},
+            "checklist": bool(an.get("checklist")),
             "intro": an["intro"], "outro": an["outro"], "handle": s["handle"]}
 
 

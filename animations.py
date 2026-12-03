@@ -286,16 +286,23 @@ def animations_ass(plan, W, H, duration, accent_rgb="E9A23B", subs_y=0.72, handl
         if kind in MARKS and t < duration - 0.5:
             _marks(lines, t, kind, W, H, acc, subs_y, rnd, word)
     cards = [(t, txt) for t, txt in (plan or {}).get("cards", []) if t < duration - 0.5 and txt.strip()]
+    if (plan or {}).get("checklist"):  # ✅ žingsnių sąrašas kampe (lieka iki pabaigos) vietoj iššokančių kortelių
+        import aitheme
+        lines += aitheme.checklist_events(cards, W, H, duration, accent_rgb)
+        cards = []
     for i, (t, txt) in enumerate(cards):
         end = min(t + 2.6, cards[i + 1][0] if i + 1 < len(cards) else duration, duration)
         _card(lines, t, end, txt.strip()[:40], i, W, H, acc, rnd)
     for t, kind in (plan or {}).get("fx", []):
         if kind in ("flash", "leak") and t < duration - 0.5:
             _fx_ass(lines, t, kind, W, H, rnd)
+    import aitheme
     import fxpack
-    for item in gfx or ():  # grafikos efektai (žinutės, atsiliepimas, grafikas, pranešimas, skaitiklis)
+    for item in gfx or ():  # grafikos efektai (žinutės, atsiliepimas, grafikas, pranešimas, skaitiklis, DI grafika)
         if item.get("kind") in fxpack.ASS_KINDS and item["t"] < duration - 0.5:
             lines += fxpack.ass_events(item, W, H, accent_rgb)
+        elif item.get("kind") in aitheme.ASS_KINDS and item["t"] < duration - 0.5:
+            lines += aitheme.ass_events(item, W, H, accent_rgb)
     _intro_outro(lines, W, H, duration, acc, handle, intro, outro)
     return "\n".join(lines) + "\n"
 

@@ -9,9 +9,10 @@ function fmt(t) {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-const MODES = [["card", "🪟 Kortelė"], ["split", "◧ Pusė ekrano"], ["full", "⬛ Visas kadras"]];
+const MODES = [["card", "🪟 Kortelė"], ["split", "◧ Pusė ekrano"], ["full", "⬛ Visas kadras"], ["device", "📱 Ekrano įrašas"]];
 const MODE_HELP = { card: "Mažas kadras kampe – jūs matotės visą laiką; studija pati randa kampą, kur nėra jūsų veido.", split: "Intarpas viršuje, jūs – apačioje.",
-                    full: "Intarpas uždengia visą kadrą (balsas ir titrai lieka)." };
+                    full: "Intarpas uždengia visą kadrą (balsas ir titrai lieka).",
+                    device: "Ekrano įrašas (ChatGPT, Make…) telefono arba kompiuterio rėmelyje viršuje, jūs – apačioje." };
 
 function ModeChips({ value, onChange }) {
   return (

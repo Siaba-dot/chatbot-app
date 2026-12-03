@@ -17,6 +17,7 @@ ACCENTS = {
     "Mėlyna": ("0A84FF", "FFFFFF"),
     "Rožinė": ("FF2D92", "FFFFFF"),
     "Oranžinė": ("FF8A1F", "0B0B0C"),
+    "Neono žydra": ("22D3EE", "0B0B0C"),
 }
 
 
