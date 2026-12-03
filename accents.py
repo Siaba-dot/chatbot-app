@@ -751,13 +751,13 @@ DRAW = {"word3d": _word, "arrow3d": _arrow, "ring3d": _ring, "card3d": _card, "g
         "blocks3d": _blocks, "maskword": _maskword, "blinds3d": _blinds}
 
 
-def render(src, t, it, out_path, W, H, fps=30, dur=None):
-    """Akcento atkarpa (be garso) nuo t: kadrai su 3D elementu."""
+def render(src, t, it, out_path, W, H, fps=30, dur=None, draw_fn=None):
+    """Akcento atkarpa (be garso) nuo t: kadrai su 3D elementu. draw_fn – kitas piešėjas (pvz. logos.draw)."""
     d = float(dur or it.get("dur") or LEN[it["kind"]])
     n = max(2, round(d * fps))
     frames = _frames(src, t, d, W, H, fps)[:n]
     n = len(frames)
-    draw = DRAW[it["kind"]](it, W, H, frames, n, fps)
+    draw = (draw_fn or DRAW[it["kind"]])(it, W, H, frames, n, fps)
     proc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                              "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
                              "-pix_fmt", "yuv420p", out_path], stdin=subprocess.PIPE)

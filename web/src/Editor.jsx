@@ -8,6 +8,7 @@ import Trimmer from "./Trimmer.jsx";
 import ClipSound from "./ClipSound.jsx";
 import ScriptGen from "./ScriptGen.jsx";
 import Analyzer from "./Analyzer.jsx";
+import LogoMentions from "./LogoMentions.jsx";
 import Director from "./Director.jsx";
 import FxTimeline from "./FxTimeline.jsx";
 import Accents3D from "./Accents3D.jsx";
@@ -855,6 +856,7 @@ export default function Editor({ id, user }) {
           <>
             <Accents3D id={id} opts={opts} s={s} set={set} setError={setError} hasPreview={!!(out.preview)}
               previewSrc={out.preview ? fileUrl(`/projects/${id}/files/preview.mp4`, stamp(out.preview)) : null} />
+            <LogoMentions on={s.anims.logos !== false} onToggle={v => setAnim("logos", v)} setError={setError} setToast={setToast} />
             <FxTimeline id={id} opts={opts} s={s} set={set} setError={setError}
               previewSrc={out.preview ? fileUrl(`/projects/${id}/files/preview.mp4`, stamp(out.preview)) : null}
               hasPreview={!!(out.preview)}

@@ -514,3 +514,8 @@ video:fullscreen, video:-webkit-full-screen, .screen video:fullscreen { object-f
 .an-table td { padding: 6px 8px; border-top: 1px solid var(--line, rgba(0,0,0,.08)); vertical-align: top; }
 .an-table td.t { white-space: nowrap; font-variant-numeric: tabular-nums; opacity: .75; width: 1%; }
 .analysis h4 { font-size: 15px; }
+
+/* 🏷 Mano logotipai */
+.logo-list { display: grid; gap: 8px; margin-top: 10px; }
+.logo-item { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
+.logo-item img { width: 44px; height: 44px; object-fit: contain; background: #fff; border-radius: 10px; padding: 4px; flex: none; }
