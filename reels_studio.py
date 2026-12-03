@@ -306,10 +306,17 @@ MOMENT_LEN = 1.6  # s – kiek trunka „Gintaro akimirka“ (švytėjimas)
 TEXT_EFFECTS = ("Aukso blizgesys",)  # matosi tik ant teksto – peržiūra rodoma su pavyzdiniu tekstu
 
 
-def _zoompan(W, H, z, fps):
-    """Priartinimas su PASTOVIU kadro dydžiu (zoompan, centre). Ankstesnis būdas (scale eval=frame + crop) keitė
-    kadro dydį kiekvienam kadrui – kartu su kitais filtrais ffmpeg dėl to nulūždavo („double free or corruption“)."""
-    return [f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={fps}", "setsar=1"]
+def _zoompan(W, H, z, fps, enable=None):
+    """Priartinimas su PASTOVIU kadro dydžiu (centre), z – priartinimas pagal laiką `it` (s).
+    perspective skaičiuoja dalimis taško, todėl priartėjimas tolygus. zoompan apvalindavo iki sveiko taško – kadras
+    drebėdavo (ypač matosi ramiame, pakeistame fone). Ankstesnis būdas (scale eval=frame + crop) keitė kadro dydį
+    kiekvienam kadrui – ffmpeg dėl to nulūždavo („double free or corruption“)."""
+    zt = re.sub(r"\bit\b", f"(in/{fps})", z)
+    a = f"(1-1/({zt}))/2"  # kiek iškerpama iš kiekvieno krašto (kadro dalimis)
+    return [f"scale={W}:{H}",
+            f"perspective=x0='W*{a}':y0='H*{a}':x1='W-W*{a}':y1='H*{a}':x2='W*{a}':y2='H-H*{a}':"
+            f"x3='W-W*{a}':y3='H-H*{a}':interpolation=linear:eval=frame" + (f":enable='{enable}'" if enable else ""),
+            "setsar=1"]  # enable – skaičiuojama tik tada, kai priartinta (perspective lėtesnis nei zoompan)
 
 
 def zoom_filters(W, H, duration, fps=30):
@@ -324,7 +331,8 @@ def punch_filters(W, H, times, amp=0.07, length=0.55, fps=30):
     if not times:
         return []
     z = "+".join(f"between(it,{a:.2f},{a + length:.2f})*sin(PI*(it-{a:.2f})/{length:.2f})" for a in times)
-    return _zoompan(W, H, f"1+{amp}*({z})", fps)
+    on = "+".join(f"between(t,{a:.2f},{a + length:.2f})" for a in times)
+    return _zoompan(W, H, f"1+{amp}*({z})", fps, enable=on)
 
 
 AMBER_LOOK = ["colorbalance=rs=0.16:gs=0.05:bs=-0.2:rm=0.12:gm=0.03:bm=-0.16:rh=0.08:bh=-0.12",
@@ -1229,7 +1237,7 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
         punches = []
         if punch and subs_words:
             punches = [a0 / speed for w, a0, _ in subs_words if video_editor.is_key(w)]
-        vfps = round(fps * speed, 3)  # po pagreitinimo (setpts) kadrų dažnis didesnis – zoompan turi jį žinoti
+        vfps = round(fps * speed, 3)  # po pagreitinimo (setpts) kadrų dažnis didesnis – priartinimas turi jį žinoti
         punch_f = punch_filters(W, H, punches, fps=vfps)
         if moment:  # akimirkos metu kadras švelniai priartėja (titrai – kartu su vaizdu)
             punch_f += punch_filters(W, H, [moment_at], amp=0.06, length=moment_len, fps=vfps)

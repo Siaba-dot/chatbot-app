@@ -164,7 +164,9 @@ def test_long_video_memory_stays_small(tmp_path):
         "import resource, sys, time; sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[2]);"
         "import bgswap; from fake_matting import FakeMatting; bgswap._session = FakeMatting();"
         "t = time.time(); bgswap.replace(sys.argv[3], sys.argv[4], 'white');"
-        "print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,"
+        # Savo atmintis – VmHWM: ru_maxrss paveldi ją paleidusio pytest proceso atmintį (GitHub ~700 MB).
+        "hwm = [l for l in open('/proc/self/status') if l.startswith('VmHWM')][0].split()[1];"
+        "print(int(hwm) // 1024,"
         " resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // 1024, round(time.time() - t))")
     out = subprocess.run([sys.executable, "-c", code, bgswap.ROOT, os.path.dirname(__file__), src,
                           str(tmp_path / "out.mp4")], capture_output=True, text=True, check=True).stdout.split()
