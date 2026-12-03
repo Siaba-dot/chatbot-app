@@ -505,3 +505,12 @@ video:fullscreen, video:-webkit-full-screen, .screen video:fullscreen { object-f
   border: 1px solid rgba(0, 0, 0, .25); }
 .bg-chips { justify-content: center; max-width: 100%; min-width: 0; }
 @media (max-width: 700px) { .bg-chips { justify-content: flex-start; } }
+
+/* 🔍 Video analizė */
+.plain-list { margin: 0; padding-left: 18px; }
+.plain-list li { margin: 3px 0; }
+.table-wrap { overflow-x: auto; }
+.an-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.an-table td { padding: 6px 8px; border-top: 1px solid var(--line, rgba(0,0,0,.08)); vertical-align: top; }
+.an-table td.t { white-space: nowrap; font-variant-numeric: tabular-nums; opacity: .75; width: 1%; }
+.analysis h4 { font-size: 15px; }

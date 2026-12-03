@@ -102,6 +102,7 @@ def _user_info(username):
             "ai_clips_left": accounts.left(username, "ai_clips"),
             "voice_chars_left": accounts.left(username, "voice_chars"),
             "auto_videos_left": accounts.left(username, "auto_videos"),
+            "analyses_left": accounts.left(username, "analyses"),
             "limits": accounts.limits_for(username), "contact": app_settings()["contact"],
             "billing": app_settings()["billing"] and username in accounts.managed_users(),
             "subscribed": bool((accounts.managed_users().get(username) or {}).get("stripe_subscription")),
@@ -1545,6 +1546,7 @@ def _public(proj):
     p.setdefault("prepared", False)
     p.setdefault("words", None)
     p.pop("plan_cache", None)  # vidinis kūrimo planas (kad galutinis video sutaptų su peržiūra)
+    p.pop("analyses", None)    # 🔍 analizės – atskiru adresu (didelės)
     p["has_original"] = bool(p.pop("original", None))  # 🪄 yra pradinė versija (prieš automatinį montažą)
     return p
 
@@ -1807,6 +1809,89 @@ def split_clip(pid: str, cid: str, body: SplitBody, user=Depends(current_user)):
     proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     _save(user, proj)
     return _public(proj)
+
+
+# ---------- 🔍 populiaraus video analizė (kabliukai, struktūra, naujas scenarijus) ----------
+ANALYZE_MAX_UPLOAD = 300 * 1024 * 1024
+
+
+def _run_analyze(jid, user, pid, path, topic, name):
+    import analyzer
+    try:
+        client = openai_client(user)
+        res = analyzer.analyze(client, path, topic, progress=lambda x, m: _job_update(jid, progress=x, message=m))
+        aid = uuid.uuid4().hex[:10]
+        item = dict(res, id=aid, name=name, topic=topic, created=time.time())
+        with _jobs_lock:
+            proj = _load(user, pid)
+            proj["analyses"] = ([item] + proj.get("analyses", []))[:10]
+            _save(user, proj)
+        accounts.add_usage(user["username"], "analyses", 1)
+        _job_update(jid, status="done", progress=1.0, message="Analizė paruošta", result=item)
+    except JobCancelled:
+        _finish_cancelled(jid)
+    except Exception as e:
+        traceback.print_exc()
+        _job_update(jid, status="error", message=str(e)[:300])
+    finally:
+        if os.path.exists(path):
+            os.unlink(path)  # svetimas video nelaikomas – tik analizės tekstas
+
+
+@app.post("/api/projects/{pid}/analyze")
+def analyze_video(pid: str, file: UploadFile = File(...), topic: str = Form(""), user=Depends(current_user)):
+    """🔍 Įkeltas populiarus video -> transkripcija, 3 s, kabliukai, struktūra, grafika, CTA, naujas scenarijus."""
+    _load(user, pid)
+    if user["plan"] not in AI_PLANS:
+        raise HTTPException(400, "Video analizė – Premium plane.")
+    if openai_client(user) is None:
+        raise HTTPException(400, "Studijoje nenustatytas AI raktas – kreipkitės į administratorių.")
+    lft = accounts.left(user["username"], "analyses")
+    if lft is not None and lft < 1:
+        lim = accounts.limits_for(user["username"])["analyses"]
+        raise HTTPException(429, f"Šio mėnesio video analizių limitas ({lim}) išnaudotas.")
+    with _jobs_lock:
+        if any(j["user"] == user["username"] and j["kind"] == "analyze" and j["status"] in ("queued", "running")
+               and j["id"] not in _cancelled for j in _jobs.values()):
+            raise HTTPException(429, "Palaukite, kol baigsis ankstesnė analizė")
+    path = os.path.join(_pdir(user, pid), "analyze_" + uuid.uuid4().hex[:10])  # vardas – tik serverio
+    size = 0
+    with open(path, "wb") as f:
+        while chunk := file.file.read(1 << 20):
+            size += len(chunk)
+            if size > ANALYZE_MAX_UPLOAD:
+                f.close()
+                os.unlink(path)
+                raise HTTPException(413, "Failas per didelis (iki 300 MB)")
+            f.write(chunk)
+    try:
+        info = video_editor.probe(path)
+    except Exception:
+        os.unlink(path)
+        raise HTTPException(400, "Failo nepavyko atidaryti – įkelkite video (MP4, MOV)")
+    if info["duration"] > 600:
+        os.unlink(path)
+        raise HTTPException(400, "Video per ilgas – įkelkite iki 10 min. (analizuojamos pirmos 3 min.)")
+    name = re.sub(r"[^\w .,()-]", "", os.path.basename(file.filename or "video"))[:80] or "video"
+    jid = uuid.uuid4().hex[:12]
+    with _jobs_lock:
+        _jobs[jid] = {"id": jid, "user": user["username"], "project": pid, "kind": "analyze", "status": "running",
+                      "progress": 0.0, "message": "Pradedu analizę…", "created": time.time(), "result": None}
+    _pool.submit(_run_analyze, jid, user, pid, path, topic.strip()[:300], name)
+    return _jobs[jid]
+
+
+@app.get("/api/projects/{pid}/analyses")
+def list_analyses(pid: str, user=Depends(current_user)):
+    return {"analyses": _load(user, pid).get("analyses", []), "left": accounts.left(user["username"], "analyses")}
+
+
+@app.delete("/api/projects/{pid}/analyses/{aid}")
+def delete_analysis(pid: str, aid: str, user=Depends(current_user)):
+    proj = _load(user, pid)
+    proj["analyses"] = [a for a in proj.get("analyses", []) if a.get("id") != aid]
+    _save(user, proj)
+    return {"analyses": proj["analyses"]}
 
 
 # ---------- 🖼 kokybiškas fono keitimas (serveryje, po filmavimo) ----------

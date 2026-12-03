@@ -7,6 +7,7 @@ import Voice from "./Voice.jsx";
 import Trimmer from "./Trimmer.jsx";
 import ClipSound from "./ClipSound.jsx";
 import ScriptGen from "./ScriptGen.jsx";
+import Analyzer from "./Analyzer.jsx";
 import Director from "./Director.jsx";
 import FxTimeline from "./FxTimeline.jsx";
 import Accents3D from "./Accents3D.jsx";
@@ -269,6 +270,17 @@ export default function Editor({ id, user }) {
     } finally {
       setJob(null);
     }
+  }
+
+  // 📜 / 🎙 Paruoštas tekstas (scenarijus, analizė) -> sufleris arba įgarsinimas
+  function toPrompter(text) {
+    try { localStorage.setItem("script_" + id, text); } catch (e) { /* privatus režimas */ }
+    setRecording(true);
+  }
+  function toVoice(text, voice) {
+    set({ voiceover: { ...(s.voiceover || {}), on: true, text, ...(voice ? { voice } : {}) } });
+    setTab("voice");
+    setToast("Tekstas įkeltas į įgarsinimą 🎙");
   }
 
   async function afterAuto() {
@@ -605,9 +617,9 @@ export default function Editor({ id, user }) {
         {tab === "media" && (
           <div className="section">
             <ScriptGen id={id} user={user} opts={opts} s={s} setError={setError} setToast={setToast} setJob={setJob}
-              onPrompter={text => { try { localStorage.setItem("script_" + id, text); } catch (e) { /* */ } setRecording(true); }}
-              onVoice={(text, voice) => { set({ voiceover: { ...(s.voiceover || {}), on: true, text, ...(voice ? { voice } : {}) } }); setTab("voice"); setToast("Tekstas įkeltas į įgarsinimą 🎙"); }}
-              onAutoDone={afterAuto} />
+              onPrompter={toPrompter} onVoice={toVoice} onAutoDone={afterAuto} />
+            <Analyzer id={id} user={user} setError={setError} setToast={setToast} setJob={setJob}
+              onPrompter={toPrompter} onVoice={text => toVoice(text)} />
             <div className="section">
               <h3>Formatas</h3>
               <Chips items={Object.entries(opts.formats)} value={s.format} onChange={v => set({ format: v })} />
