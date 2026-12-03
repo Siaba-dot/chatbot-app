@@ -102,6 +102,20 @@ def _background(bg_id, own, w, h):
     return None  # blur – kiekvienam kadrui atskirai
 
 
+def _add_audio(video, src, out):
+    """Naujas vaizdas + originalus garsas (vaizdas kopijuojamas, todėl greita ir be didelės atminties)."""
+    part = out + ".mux.mp4"
+    try:
+        subprocess.run(video_editor.limit_threads(
+            ["ffmpeg", "-y", "-v", "error", "-i", video, "-i", src, "-map", "0:v:0", "-map", "1:a:0?", "-c:v", "copy",
+             "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", part]),
+            check=True, capture_output=True)
+        os.replace(part, out)
+    finally:
+        if os.path.exists(part):
+            os.unlink(part)
+
+
 def replace(src, out, bg_id, own=None, progress=None):
     """Pakeičia video foną. progress(dalis 0..1) kviečiamas kas ~1 s video; išimtis jame – nutraukia darbą."""
     if bg_id not in BACKGROUNDS:
@@ -120,11 +134,12 @@ def replace(src, out, bg_id, own=None, progress=None):
         ["ffmpeg", "-v", "error", "-i", src, "-map", "0:v:0", "-vf", f"fps={FPS},scale={w}:{h},format=rgb24",
          "-f", "rawvideo", "-"]), stdout=subprocess.PIPE)
     tmp = out + ".part.mp4"
+    # Vaizdas koduojamas vienas (be garso): su dviem įėjimais ir -shortest ffmpeg laukdamas garso kaupia iki 10 s
+    # nekoduotų kadrų (Full HD ~1 GB). Garsas pridedamas po to, nekoduojant vaizdo iš naujo (_add_audio).
     enc = video_editor.popen(video_editor.limit_threads(
         ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(FPS),
-         "-i", "-", "-i", src, "-map", "0:v:0", "-map", "1:a:0?", "-c:v", "libx264", "-preset", "veryfast",
-         "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
-         tmp]), stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+         "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", tmp]),
+        stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     n = 0
     try:
         while True:
@@ -145,7 +160,7 @@ def replace(src, out, bg_id, own=None, progress=None):
         err = enc.stderr.read().decode("utf-8", "replace")
         if enc.wait() != 0 or n == 0:
             raise RuntimeError("Nepavyko sukurti video su nauju fonu" + (": " + err[-200:] if err else ""))
-        os.replace(tmp, out)
+        _add_audio(tmp, src, out)
     finally:
         for p in (dec, enc):
             if p.poll() is None:
