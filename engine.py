@@ -21,6 +21,7 @@ import tempfile
 import animations
 import bgswap
 import fxpack
+import logos
 import reels_studio
 import video_editor
 from automontage import JCUT
@@ -56,7 +57,7 @@ DEFAULTS = {
     "punch": True,
     "jcut": False,             # J perėjimas: kito kadro garsas prasideda truputį anksčiau už vaizdą
     "bubbles": False,
-    "anims": {"stickers": False, "marks": False, "cards": False, "phone": False, "fx": False,
+    "anims": {"logos": True, "stickers": False, "marks": False, "cards": False, "phone": False, "fx": False,
               "intro": False, "outro": False},
     "gfx_kinds": [],
     "fx_items": [],            # 🎯 efektai laiko juostoje: [{"id", "kind", "t" – sekundė peržiūroje}]
@@ -1101,10 +1102,12 @@ def timeline_item(it, words, speed=1.0):
     return g
 
 
-def anim_spec(words, s, client=None, cuts=()):
-    """Animacijų planas (kaip studijoje): AI arba taisyklės. None – viskas išjungta."""
+def anim_spec(words, s, client=None, cuts=(), mentions=()):
+    """Animacijų planas (kaip studijoje): AI arba taisyklės. None – viskas išjungta.
+    mentions – vartotojo logotipai [{"id", "words", "path"}]: parodomi, kai ištariami (🏷)."""
     an = s["anims"]
-    if not (any(an.values()) or s["gfx_kinds"] or s.get("fx_items")):
+    logo_items = logos.find_mentions(words, mentions) if an.get("logos") and mentions else []
+    if not (any(v for k, v in an.items() if k != "logos") or s["gfx_kinds"] or s.get("fx_items") or logo_items):
         return None
     words = list(words or [])
     plan = {}
@@ -1149,6 +1152,9 @@ def anim_spec(words, s, client=None, cuts=()):
         win = [(g["t"], g["t"] + float(g.get("dur") or fxpack.LEN.get(g["kind"], 2.5)) * s.get("speed", 1.0)) for g in tl]
         gfx = sorted(tl + [g for g in gfx if all(not (a - 0.5 <= g["t"] <= b + 0.5) for a, b in win)],
                      key=lambda g: g["t"])
+    if logo_items:  # 🏷 paminėtas logotipas – tiksliai tą akimirką; kiti efektai tuo metu nededami
+        gfx = sorted([g for g in gfx if all(abs(g["t"] - m["t"]) >= logos.LEN + 0.3 for m in logo_items)]
+                     + logo_items, key=lambda g: g["t"])
     if gfx and plan.get("fx"):
         plan = dict(plan, fx=[(t, k) for t, k in plan["fx"] if all(abs(t - g["t"]) >= 2.8 for g in gfx)])
     return {"gfx": gfx, "plan": {k: plan.get(k, []) if an[k] else [] for k in
@@ -1158,7 +1164,7 @@ def anim_spec(words, s, client=None, cuts=()):
 
 # ---------- montažas ----------
 def build(prep, settings, out_path, workdir, client=None, words=None, quick=False, progress=None,
-          logo=None, end_card=None, music_file=None, broll=None, plan=None, status=None):
+          logo=None, end_card=None, music_file=None, broll=None, plan=None, status=None, mentions=()):
     """Montažas + Reels apdaila. words – pataisyti titrai (None – atpažinti). quick – greita peržiūra.
     plan – ankstesnio kūrimo planas (fin["plan"]): titrų žodžiai, debesėliai, animacijos – kad galutinis video
     sutaptų su peržiūra.
@@ -1178,7 +1184,7 @@ def build(prep, settings, out_path, workdir, client=None, words=None, quick=Fals
                      else [(video_editor.plain(w), a, b) for w, a, b in words])
             # įgarsinimo titrai – įgarsinimo laiku, o jis greitėja kartu su vaizdu, todėl montažo laikas sutampa
             bubble_list, anims = bubbles(words, s, client), anim_spec(
-                words, s, client, [sp[1] for sp in (prep.get("spans") or []) if sp][:-1])
+                words, s, client, [sp[1] for sp in (prep.get("spans") or []) if sp][:-1], mentions)
         used_plan = {"words": [list(w) for w in words], "bubbles": [list(b) for b in bubble_list or []],
                      "anims": anims}
         src = prep["src"]

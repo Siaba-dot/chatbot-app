@@ -35,6 +35,7 @@ from pydantic import BaseModel  # noqa: E402
 import accounts  # noqa: E402
 import clips_ui  # noqa: E402
 import engine  # noqa: E402
+import logos  # noqa: E402
 import reels_studio  # noqa: E402
 import video_editor  # noqa: E402
 
@@ -1881,6 +1882,43 @@ def analyze_video(pid: str, file: UploadFile = File(...), topic: str = Form(""),
     return _jobs[jid]
 
 
+# ---------- 🏷 Mano logotipai: rodomi, kai ištariamas pavadinimas ----------
+def _logo_dir(user):
+    return os.path.join(DATA, "brand", re.sub(r"[^\w.@-]", "_", user["username"]) + "_logos")
+
+
+@app.get("/api/logos")
+def list_logos(user=Depends(current_user)):
+    return {"logos": logos.public(_logo_dir(user)), "presets": logos.PRESETS}
+
+
+@app.post("/api/logos")
+def add_logo(file: UploadFile = File(...), name: str = Form(""), words: str = Form(""), user=Depends(current_user)):
+    data = file.file.read(logos.MAX_BYTES + 1)
+    if len(data) > logos.MAX_BYTES:
+        raise HTTPException(413, "Logotipas per didelis (iki 8 MB)")
+    try:
+        logos.add(_logo_dir(user), data, name, words)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return list_logos(user)
+
+
+@app.delete("/api/logos/{lid}")
+def delete_logo(lid: str, user=Depends(current_user)):
+    if not logos.remove(_logo_dir(user), lid):
+        raise HTTPException(404, "Logotipas nerastas")
+    return list_logos(user)
+
+
+@app.get("/api/logos/{lid}/image")
+def logo_image(lid: str, user=Depends(current_user)):
+    path = logos.image_path(_logo_dir(user), lid)
+    if not path:
+        raise HTTPException(404, "Logotipas nerastas")
+    return FileResponse(path, media_type="image/png")
+
+
 @app.get("/api/projects/{pid}/analyses")
 def list_analyses(pid: str, user=Depends(current_user)):
     return {"analyses": _load(user, pid).get("analyses", []), "left": accounts.left(user["username"], "analyses")}
@@ -2142,6 +2180,7 @@ def _run_job(jid, user, pid, kind, quick, words):
         name = "preview.mp4" if quick else "reels.mp4"
         out = os.path.join(d, name)
         logo = os.path.join(DATA, "brand", re.sub(r"[^\w.@-]", "_", user["username"]) + "_logo.png")
+        mentions = logos.mentions(_logo_dir(user))  # 🏷 „Mano logotipai“ – kai ištariami
         broll = [{"path": b["path"], "t": b["t"], "d": b["d"], "mode": b.get("mode", "full"),
                   "pos": b.get("pos", "auto")} for b in proj.get("broll", [])
                  if os.path.exists(b.get("path", ""))]
@@ -2154,13 +2193,13 @@ def _run_job(jid, user, pid, kind, quick, words):
         # galutinis video tada sutampa su tuo, ką vartotojas matė ir girdėjo
         sig = hashlib.sha1(json.dumps([proj["settings"], words, [(c["id"], c.get("trim"), c.get("sound"))
                                                                    for c in proj["clips"]],
-                                       prep["src"], os.path.getmtime(prep["src"]), broll, vo_key],
+                                       prep["src"], os.path.getmtime(prep["src"]), broll, vo_key, mentions],
                                       sort_keys=True, default=str).encode()).hexdigest()
         cache = proj.get("plan_cache") or {}
         plan = cache.get("plan") if cache.get("sig") == sig else None
         fin = engine.build(prep, proj["settings"], out, d, client, words=words, quick=quick, broll=broll,
                            progress=lambda p: _job_update(jid, progress=round(base + p * share, 3)),
-                           logo=logo if os.path.exists(logo) else None, plan=plan, status=say)
+                           logo=logo if os.path.exists(logo) else None, plan=plan, status=say, mentions=mentions)
         plan = json.loads(json.dumps(fin.get("plan"), default=float))
         result = {"file": name, "duration": fin.get("duration"), "width": fin.get("width"),
                   "height": fin.get("height"), "plan_reused": plan is not None and bool(cache.get("plan"))
