@@ -161,6 +161,9 @@ def test_long_video_memory_stays_small(tmp_path):
     ff("-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=90", "-f", "lavfi", "-i", "sine=f=200:d=90",
        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", src)
     code = (
+        # Matuojama be „didžiųjų puslapių“ (THP): kai kuriuose serveriuose jie išpučia RSS keliasdešimt kartų,
+        # nors tikroji atmintis ta pati (serveryje – numatytasis „madvise“). Galioja ir ffmpeg procesams.
+        "import ctypes; ctypes.CDLL(None).prctl(41, 1, 0, 0, 0);"
         "import resource, sys, time; sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[2]);"
         "import bgswap; from fake_matting import FakeMatting; bgswap._session = FakeMatting();"
         "t = time.time(); bgswap.replace(sys.argv[3], sys.argv[4], 'white');"
@@ -169,7 +172,9 @@ def test_long_video_memory_stays_small(tmp_path):
     out = subprocess.run([sys.executable, "-c", code, bgswap.ROOT, os.path.dirname(__file__), src,
                           str(tmp_path / "out.mp4")], capture_output=True, text=True, check=True).stdout.split()
     py_mb, ff_mb = int(out[-3]), int(out[-2])
-    assert py_mb < 700 and ff_mb < 500, out   # be modelio; tikras modelis prideda ~300 MB (matuota)
+    thp = open("/sys/kernel/mm/transparent_hugepage/enabled").read().strip() \
+        if os.path.exists("/sys/kernel/mm/transparent_hugepage/enabled") else "?"
+    assert py_mb < 700 and ff_mb < 500, (out, thp)   # be modelio; tikras modelis prideda ~300 MB (matuota)
     assert abs(bgswap.video_editor.probe(str(tmp_path / "out.mp4"))["duration"] - 90) < 0.5
 
 
