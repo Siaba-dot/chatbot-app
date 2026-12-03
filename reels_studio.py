@@ -229,7 +229,7 @@ GRADIENTS = {
 # Šablonai: kabliuko ir kvietimo stilius + akcentas + filtras. kind: elegant (serifinis), script (ranka rašytas),
 # box (dėžutėje), bold (stambios raidės su kontūru); font – kitas šriftas, scale – teksto dydžio pataisa,
 # cat – kategorija (skirtukai studijoje).
-TEMPLATE_CATEGORIES = ("Prabanga", "Verslas", "Grožis", "Maistas", "Kelionės", "Šventės")
+TEMPLATE_CATEGORIES = ("Prabanga", "Verslas", "DI ir technologijos", "Grožis", "Maistas", "Kelionės", "Šventės")
 TEMPLATES = {
     "Baltijos gintaras": {"kind": "elegant", "accent": "Gintaro gradientas", "color": "Baltijos auksas",
                           "cat": "Prabanga"},
@@ -244,6 +244,11 @@ TEMPLATES = {
     "Ekspertas": {"kind": "elegant", "accent": "Šampanas", "color": "Natūralios", "cat": "Verslas"},
     "Kino anonsas": {"kind": "elegant", "accent": "Oranžinė", "color": "Kino", "cat": "Verslas",
                      "look": "trailer", "effects": ["Kino juostos", "Kino grūdeliai"]},
+    # DI ir technologijos: tamsūs šalti tonai, neono akcentas, „kodo“ šriftas titrams, skaitmeninis grūdėtumas
+    "DI technologijos": {"kind": "bold", "accent": "Neono žydra", "color": "Tech naktis", "cat": "DI ir technologijos",
+                         "look": "tech", "effects": ["Kino grūdeliai", "Vinjetė"]},
+    "Automatizavimas": {"kind": "bold", "accent": "Neono žydra", "color": "Šaltos", "cat": "DI ir technologijos",
+                        "look": "tech", "effects": ["Ryškumas"]},
     # Grožis
     "Grožio salonas": {"kind": "script", "font": "Dancing Script", "scale": 0.75, "accent": "Rožinė",
                        "color": "Paryžiaus rytas", "cat": "Grožis"},
@@ -285,6 +290,8 @@ COLOR_FILTERS = {
     "Pastelinės": ["eq=saturation=0.72:brightness=0.04:contrast=0.9", "colorbalance=rh=0.03:bh=0.04"],
     "Sepija": ["colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131", "eq=contrast=1.05"],
     "Šaltos": ["colorbalance=rs=-0.06:bs=0.08", "eq=saturation=1.05"],
+    "Tech naktis": ["curves=all='0/0 0.3/0.22 0.75/0.82 1/1'", "colorbalance=rs=-0.08:gs=0.0:bs=0.1:rh=-0.03:bh=0.06",
+                    "eq=saturation=0.9:contrast=1.06"],
     "Nespalvotos": ["hue=s=0", "eq=contrast=1.1"],
 }
 
@@ -1203,6 +1210,7 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
         if anims:  # animacijos: lipdukai, žymėjimai, kortelės, įžanga / pabaiga (laikai – montažo laiku)
             pl = {k: [(t / speed, v) for t, v in anims.get("plan", {}).get(k, [])]
                   for k in ("stickers", "marks", "cards", "fx")}
+            pl["checklist"] = bool(anims.get("checklist"))  # ✅ „pirma, antra…“ – sąrašas su varnelėmis
             fx_list = [(t, k) for t, k in pl["fx"] if t < duration - 0.6]
             gfx = [dict(it, t=it["t"] / speed) for it in anims.get("gfx", [])
                    if it["t"] / speed < duration - fxpack.LEN.get(it.get("kind"), 2.5) * 0.6]

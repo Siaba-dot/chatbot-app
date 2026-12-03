@@ -9,6 +9,7 @@ import ClipSound from "./ClipSound.jsx";
 import ScriptGen from "./ScriptGen.jsx";
 import Analyzer from "./Analyzer.jsx";
 import LogoMentions from "./LogoMentions.jsx";
+import AiGraphics from "./AiGraphics.jsx";
 import Director from "./Director.jsx";
 import FxTimeline from "./FxTimeline.jsx";
 import Accents3D from "./Accents3D.jsx";
@@ -856,6 +857,7 @@ export default function Editor({ id, user }) {
           <>
             <Accents3D id={id} opts={opts} s={s} set={set} setError={setError} hasPreview={!!(out.preview)}
               previewSrc={out.preview ? fileUrl(`/projects/${id}/files/preview.mp4`, stamp(out.preview)) : null} />
+            <AiGraphics opts={opts} s={s} set={set} setAnim={setAnim} />
             <LogoMentions on={s.anims.logos !== false} onToggle={v => setAnim("logos", v)} setError={setError} setToast={setToast} />
             <FxTimeline id={id} opts={opts} s={s} set={set} setError={setError}
               previewSrc={out.preview ? fileUrl(`/projects/${id}/files/preview.mp4`, stamp(out.preview)) : null}
@@ -888,7 +890,7 @@ export default function Editor({ id, user }) {
               <div className="hint">Parenkami pagal tai, ką sakote; kiekvienas pasirinktas įdedamas bent kartą (į laisvą vietą).
                 Grafikas ir skaitiklis – tik kai kalboje yra skaičių. 3D akcentai – viršuje, „✨ 3D akcentai“.</div>
               <div className="chips">
-                {Object.entries(opts.gfx).filter(([k]) => !FX3D.includes(k) && !(opts.accents && opts.accents.kinds[k])).map(([k, label]) => (
+                {Object.entries(opts.gfx).filter(([k]) => !FX3D.includes(k) && !(opts.accents && opts.accents.kinds[k]) && !(opts.ai_gfx || []).includes(k)).map(([k, label]) => (
                   <button key={k} type="button" className={"chip" + (s.gfx_kinds.includes(k) ? " on" : "")}
                           onClick={() => set({ gfx_kinds: s.gfx_kinds.includes(k) ? s.gfx_kinds.filter(x => x !== k) : [...s.gfx_kinds, k] })}>
                     {label}
