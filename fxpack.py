@@ -952,6 +952,12 @@ def sfx_events(items, speed=1.0):
     return ev
 
 
+def calm_windows(items, speed=1.0):
+    """Laiko langai (galutiniame video), kai kadras turi stovėti: 📊 pokalbio ir suvestinės skaitymas."""
+    return [(it["t"], it["t"] + float(it.get("dur") or LEN[it["kind"]]) / speed)
+            for it in items if it["kind"] in screenfx.CALM_KINDS]
+
+
 def _render_item(args):
     """Vieno 3D efekto atkarpa (atskirame procese – keli efektai piešiami lygiagrečiai)."""
     path, t, it, clip, W, H, fps, speed = args

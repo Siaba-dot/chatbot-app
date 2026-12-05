@@ -24,6 +24,7 @@ import bgswap
 import fxpack
 import logos
 import reels_studio
+import officefx
 import screenfx
 import video_editor
 from automontage import JCUT
@@ -162,7 +163,9 @@ def options():
                     **aitheme.KINDS, **screenfx.KINDS),
         "ai_gfx": list(aitheme.KINDS),  # 🤖 DI ir automatizavimo grafika
         "timeline_fx": list(fxpack.TIMELINE_KINDS),
-        "screen_fx": {"kinds": list(screenfx.KINDS), "len": screenfx.LEN, "desc": screenfx.DESC},  # 📺 3D efektai
+        "screen_fx": {"kinds": list(screenfx.KINDS), "len": screenfx.LEN, "desc": screenfx.DESC,
+                      "office": {"kind": officefx.KIND, "defaults": officefx.clean({}), "assistants": officefx.ASSISTANTS,
+                                 "max_rows": officefx.MAX_ROWS}},  # 📺 3D efektai
         "accents": {"kinds": accents.KINDS, "variants": accents.VARIANTS, "category": accents.CATEGORY,
                     "len": accents.LEN},
         "bg_quality": bgswap.available(),  # 🖼 kokybiškas fono keitimas serveryje (yra modelis)
@@ -1083,6 +1086,9 @@ def clean_fx_item(it, n=0):
         out["dir"] = it["dir"]
     if it.get("mode") in ("open", "both"):
         out["mode"] = it["mode"]
+    if out["kind"] == officefx.KIND:  # 📊 trukmė skaičiuojama iš duomenų ir skaitymo pauzių (ne vartotojos įvesta)
+        out["data"] = officefx.clean(it.get("data"))
+        out["dur"] = officefx.length(out["data"])
     return out
 
 

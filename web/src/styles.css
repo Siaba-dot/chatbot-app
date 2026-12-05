@@ -536,3 +536,10 @@ video:fullscreen, video:-webkit-full-screen, .screen video:fullscreen { object-f
 .fx3d-tile:hover:not(:disabled) { border-color: #E39B2E; }
 .fx3d-tile:disabled { opacity: .55; cursor: wait; }
 @media (max-width: 420px) { .fx3d-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 📊 „Iš ataskaitos į Excel ir Word“ nustatymai */
+.ofx-editor { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; padding: 10px; border-radius: 10px;
+  border: 1px solid rgba(227, 155, 46, .35); }
+.ofx-field { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.ofx-row { gap: 6px; align-items: center; flex-wrap: wrap; }
+.ofx-row .input { flex: 1; min-width: 0; }
+.ofx-sub { margin-top: 4px; }

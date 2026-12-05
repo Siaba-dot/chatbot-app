@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { api, fileUrl, waitJob } from "./api.js";
 import { AccentEditor, TEXT_KINDS } from "./Accents3D.jsx";
+import OfficeFxEditor from "./OfficeFxEditor.jsx";
 
 // 🎯 Efektai laiko juostoje: vartotojas pasirenka efektą ir vietą peržiūroje, pamato trumpą peržiūrą ir tik tada
 // pritaiko. Kiekvieną efektą galima pašalinti atskirai.
@@ -15,6 +16,8 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
   const acc = opts.accents;
   const items = s.fx_items || [];
   const name = k => (opts.gfx && opts.gfx[k]) || k;
+  const office = scr.office;                   // 📊 „Iš ataskaitos į Excel ir Word“ – trukmė iš duomenų
+  const isOffice = k => !!office && k === office.kind;
 
   function takeTime() {
     const x = getTime();
@@ -44,9 +47,10 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
     const x = getTime();
     const at = Math.round((x != null ? x : +t) * 10) / 10;
     const it = { id: Math.random().toString(36).slice(2, 9), kind: k, t: at, dur: scr.len[k] };
+    if (isOffice(k)) it.data = office.defaults;
     set({ fx_items: [...items, it].sort((a, b) => a.t - b.t) });
     setT(at);
-    preview(k, at, { dur: it.dur });
+    preview(k, at, isOffice(k) ? { data: it.data } : { dur: it.dur });
   }
 
   function setDur(it, v) {
@@ -121,12 +125,27 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
               <div className="row" style={{ gap: 6, marginTop: 6, alignItems: "center", flexWrap: "wrap" }}>
                 <span style={{ flex: 1 }}>{name(it.kind)} · {it.t} s{it.dur ? ` · ${it.dur} s` : ""}{it.text ? ` · „${it.text}“` : ""}</span>
                 {hasPreview && <button type="button" className="btn small ghost" onClick={() => seek(it.t)}>▶ Rodyti vietą</button>}
+                {isOffice(it.kind) && hasPreview && (
+                  <button type="button" className="btn small ghost" onClick={() => setEditing(editing === it.id ? null : it.id)}>✎ Keisti duomenis</button>
+                )}
                 {acc && acc.kinds[it.kind] && hasPreview && (
                   <button type="button" className="btn small ghost" onClick={() => setEditing(editing === it.id ? null : it.id)}>✎ Keisti</button>
                 )}
                 <button type="button" className="btn small ghost danger" onClick={() => remove(it)}>✕ Pašalinti</button>
               </div>
-              {scr.kinds.includes(it.kind) && (
+              {isOffice(it.kind) && (
+                <div className="hint" style={{ margin: "4px 0 2px" }}>
+                  Trukmė apskaičiuojama pagal pokalbį, eilutes ir skaitymo pauzes. Jei video baigiasi anksčiau, efektas
+                  nukerpamas – dėkite jį ten, kur liko pakankamai vaizdo.
+                  <button type="button" className="btn small ghost" disabled={!!busy} style={{ marginLeft: 6 }}
+                          onClick={() => preview(it.kind, it.t, { data: it.data })}>👁 Peržiūrėti</button>
+                </div>
+              )}
+              {isOffice(it.kind) && editing === it.id && (
+                <OfficeFxEditor item={it} office={office} busy={!!busy} onCancel={() => setEditing(null)}
+                  onSave={data => { set({ fx_items: items.map(x => (x.id === it.id ? { ...x, data } : x)) }); setEditing(null); preview(it.kind, it.t, { data }); }} />
+              )}
+              {scr.kinds.includes(it.kind) && !isOffice(it.kind) && (
                 <label className="row" style={{ gap: 6, margin: "4px 0 2px", alignItems: "center" }}>
                   <span className="hint">Trukmė:</span>
                   <input className="input" type="number" min="0.4" max="6" step="0.1" style={{ width: 80 }}
@@ -147,7 +166,7 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
                   <span className="hint">pataisę – ▶ Peržiūra</span>
                 </label>
               )}
-              {editing === it.id && (
+              {editing === it.id && !isOffice(it.kind) && (
                 <AccentEditor id={id} item={it} acc={acc} previewSrc={previewSrc} setError={setError}
                   onCancel={() => setEditing(null)}
                   onSave={nx => { set({ fx_items: items.map(x => (x.id === it.id ? { ...nx, id: it.id } : x)).sort((a, b) => a.t - b.t) }); setEditing(null); }} />

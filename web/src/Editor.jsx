@@ -142,6 +142,7 @@ export default function Editor({ id, user }) {
         try {
           const p = await api(`/projects/${id}/settings`, { method: "PUT", body: { settings: patch } });
           setProj(p);
+          if (patch.fx_items && p.settings) setS(x => ({ ...x, fx_items: p.settings.fx_items }));  // serverio trukmės
           if (!p.prepared) setLines(null);
           setSaved(n => n + 1);
         } catch (e) { setError(e.message); }
