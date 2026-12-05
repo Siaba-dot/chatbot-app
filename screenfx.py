@@ -195,7 +195,7 @@ def _film_cell(W, H):
     return cell, (side, gap // 2, W, H)
 
 
-FILM_SCROLL = (0.18, 0.64, 2)   # kino juosta slenka nuo efekto dalies 0.18, trunka 0.64 dalies, pervažiuoja 2 langelius
+FILM_SCROLL = (0.18, 0.64, 4)   # kino juosta slenka nuo efekto dalies 0.18, trunka 0.64 dalies, pervažiuoja 4 langelius
 FILM_CLICKS = FILM_PERFS * 3    # projektoriaus spragtelėjimai vienam langeliui (3 kiekvienai perforacijai)
 
 
@@ -266,7 +266,7 @@ def _film(it, W, H, n, fps):
         k = int(round(u * (n - 1)))
         z = 1 + (scale_min - 1) * e                         # kamera atitolsta
         curve = e                                           # išlinkimas atsiranda kartu
-        scroll = _film_scroll(u)                            # pervažiuoja du langelius ir sustoja ties savo kadru
+        scroll = _film_scroll(u)                            # pervažiuoja keturis langelius ir sustoja ties savo kadru
         speed = abs(_film_scroll(min(1.0, u + 0.5 / n)) - _film_scroll(max(0.0, u - 0.5 / n)))  # langeliai per kadrą
         cell = tmpl.copy()
         cell.paste(film_look(fr, e, k), (ox, oy))
