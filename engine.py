@@ -24,6 +24,7 @@ import bgswap
 import fxpack
 import logos
 import reels_studio
+import screenfx
 import video_editor
 from automontage import JCUT
 import accents
@@ -158,9 +159,10 @@ def options():
         "broll_modes": BROLL_MODES,
         "stickers": animations.STICKERS, "marks": animations.MARKS, "fx": animations.FX,
         "gfx": dict({k: v if isinstance(v, str) else v.get("title", k) for k, v in fxpack.KINDS.items()},
-                    **aitheme.KINDS),
+                    **aitheme.KINDS, **screenfx.KINDS),
         "ai_gfx": list(aitheme.KINDS),  # 🤖 DI ir automatizavimo grafika
         "timeline_fx": list(fxpack.TIMELINE_KINDS),
+        "screen_fx": {"kinds": list(screenfx.KINDS), "len": screenfx.LEN, "desc": screenfx.DESC},  # 📺 3D efektai
         "accents": {"kinds": accents.KINDS, "variants": accents.VARIANTS, "category": accents.CATEGORY,
                     "len": accents.LEN},
         "bg_quality": bgswap.available(),  # 🖼 kokybiškas fono keitimas serveryje (yra modelis)
