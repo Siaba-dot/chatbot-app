@@ -130,8 +130,8 @@ def _glass(it, W, H, n, fps):
 
     def draw(fr, u):
         p = ease(u)
-        cx = (W + bw * 1.1 + H * tilt) * (1 - p) - (bw * 0.55 + H * tilt * 0.5) * p if not rev else \
-            -(bw * 0.55 + H * tilt * 0.5) * (1 - p) + (W + bw * 1.1 + H * tilt) * p
+        a0, a1 = W + bw / 2 + H * tilt / 2, -(bw / 2 + H * tilt / 2)     # stiklas ką tik už kadro – iškart matomas
+        cx = a0 + (a1 - a0) * p if not rev else a1 + (a0 - a1) * p
         s = xs - (cx + (ys - H / 2) * tilt)                       # atstumas nuo stiklo vidurio linijos
         inside = np.abs(s) < bw / 2
         if not inside.any():
@@ -142,7 +142,7 @@ def _glass(it, W, H, n, fps):
         sx = np.clip(xs + shift * prof, 0, W - 1).astype(np.int32)
         sy = np.clip(ys - shift * 0.25 * prof, 0, H - 1).astype(np.int32)
         src = a[sy, sx].astype(np.float32)
-        src = src * 0.96 + np.array((232, 240, 246), np.float32) * 0.04           # lengvas šaltas atspalvis
+        src = src * 0.93 + np.array((232, 240, 246), np.float32) * 0.07           # lengvas šaltas stiklo atspalvis
         out = np.where(inside[..., None], src, a.astype(np.float32))
         # stiklo kraštai: plonos šviesios briaunos ir blyksnis, slystantis priekiniu kraštu
         lead, trail = s + bw / 2, s - bw / 2
@@ -152,7 +152,7 @@ def _glass(it, W, H, n, fps):
         glint = np.exp(-(lead / 3.2) ** 2) * (0.55 + 0.45 * np.exp(-((ys - yg) / (H * 0.16)) ** 2))
         glint += np.exp(-(lead / (W * 0.03)) ** 2) * np.exp(-((ys - yg) / (H * 0.09)) ** 2) * 0.5
         glint += np.exp(-(trail / 2.4) ** 2) * 0.35
-        sheen = inside * np.clip(1 - np.abs(s + bw * 0.18) / (bw * 0.09), 0, 1) * 0.07
+        sheen = inside * (np.clip(1 - np.abs(s + bw * 0.18) / (bw * 0.12), 0, 1) * 0.08 + 0.02)
         out = out + (glint + sheen)[..., None] * 255
         return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
     return draw
