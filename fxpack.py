@@ -555,14 +555,17 @@ def ai_plan(client, words, allowed, ai_json, busy=(), limit=4):
 # ======================= 📱 3D telefonas / 🖼 paveikslo rėmas (kadrai piešiami PIL – realistiška perspektyva) ========
 import accents  # noqa: E402 – ✨ 3D akcentai
 import logos  # noqa: E402 – 🏷 paminėti logotipai
+import screenfx  # noqa: E402 – 📺 3D ekrano efektai (išgaubtas ekranas, stiklas, kino juosta, kortelė)
 
 LEN[logos.KIND] = logos.LEN
+LEN.update(screenfx.LEN)
 
 KINDS.update(accents.KINDS)
 LEN.update(accents.LEN)
-SPIN_KINDS = ("phone3d", "frame3d", "laptop3d", "gold3d", "shatter3d", logos.KIND) + tuple(accents.KINDS)
+SPIN_KINDS = ("phone3d", "frame3d", "laptop3d", "gold3d", "shatter3d", logos.KIND) + tuple(accents.KINDS) + \
+    tuple(screenfx.KINDS)
 # 🎯 efektai, kuriuos galima pasirinkti konkrečioje laiko juostos vietoje (vaizdiniai – tekstas nereikalingas)
-TIMELINE_KINDS = tuple(accents.KINDS) + ("gold3d", "shatter3d", "phone3d", "laptop3d", "frame3d", "reel",
+TIMELINE_KINDS = tuple(screenfx.KINDS) + tuple(accents.KINDS) + ("gold3d", "shatter3d", "phone3d", "laptop3d", "frame3d", "reel",
                                           "filmstrip", "fan", "polaroids", "grid", "pip")
 
 
@@ -925,6 +928,8 @@ def sfx_events(items, speed=1.0):
             ev += accents.sfx(it, t, d)
         elif it["kind"] == logos.KIND:
             ev += logos.sfx(it, t, d)
+        elif it["kind"] in screenfx.KINDS:
+            ev += screenfx.sfx(it, t, d)
         elif it["kind"] == "gold3d":
             ev += [(t + x, "clink") for x in gold_land_times(it.get("text", ""), d)]
         elif it["kind"] == "shatter3d":
@@ -940,6 +945,8 @@ def _render_item(args):
     path, t, it, clip, W, H, fps, speed = args
     if it["kind"] in accents.KINDS:  # ✨ 3D akcentas su savo vieta, dydžiu, spalva ir trukme
         accents.render(path, t, it, clip, W, H, fps, float(it.get("dur") or LEN[it["kind"]]) * speed)
+    elif it["kind"] in screenfx.KINDS:  # 📺 visas klipas tampa 3D objektu (trukmę pasirenka vartotoja)
+        screenfx.render(path, t, it, clip, W, H, fps, float(it.get("dur") or LEN[it["kind"]]) * speed)
     elif it["kind"] == logos.KIND:  # 🏷 paminėtas logotipas
         accents.render(path, t, it, clip, W, H, fps, logos.LEN * speed, draw_fn=logos.draw)
     else:

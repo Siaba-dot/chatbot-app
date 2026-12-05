@@ -525,3 +525,14 @@ video:fullscreen, video:-webkit-full-screen, .screen video:fullscreen { object-f
 .ai-kind { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
 .ai-kind.on { border-color: var(--amber); }
 .ai-kind input { margin-top: 3px; }
+
+/* 📺 3D efektai: judantys pavyzdžiai */
+.fx3d-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.fx3d-tile { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--line, #333); background: transparent; color: inherit; font: inherit; font-size: 12px;
+  text-align: center; line-height: 1.2; }
+.fx3d-tile video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 7px; background: #000;
+  pointer-events: none; }
+.fx3d-tile:hover:not(:disabled) { border-color: #E39B2E; }
+.fx3d-tile:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 420px) { .fx3d-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

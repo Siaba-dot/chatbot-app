@@ -5,7 +5,8 @@ import { AccentEditor, TEXT_KINDS } from "./Accents3D.jsx";
 // 🎯 Efektai laiko juostoje: vartotojas pasirenka efektą ir vietą peržiūroje, pamato trumpą peržiūrą ir tik tada
 // pritaiko. Kiekvieną efektą galima pašalinti atskirai.
 export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek, setError, previewSrc }) {
-  const kinds = (opts.timeline_fx || []).filter(k => opts.gfx && opts.gfx[k]);
+  const scr = opts.screen_fx || { kinds: [], len: {}, desc: {} };   // 📺 3D efektai su judančiais pavyzdžiais
+  const kinds = (opts.timeline_fx || []).filter(k => opts.gfx && opts.gfx[k] && !scr.kinds.includes(k));
   const [kind, setKind] = useState(kinds[0] || "");
   const [t, setT] = useState(0);
   const [busy, setBusy] = useState(null);     // vykstantis peržiūros darbas
@@ -20,11 +21,11 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
     if (x != null) setT(Math.round(x * 10) / 10);
   }
 
-  async function preview() {
+  async function preview(k = kind, at = +t, item = {}) {
     setError("");
     setPrev(null);
     try {
-      const j = await api(`/projects/${id}/fx_preview`, { method: "POST", body: { kind, t: +t } });
+      const j = await api(`/projects/${id}/fx_preview`, { method: "POST", body: { kind: k, t: at, item } });
       setBusy(j);
       const done = await waitJob(j.id, setBusy);
       setPrev({ ...done.result, v: Date.now() });
@@ -36,6 +37,22 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
     const it = { id: Math.random().toString(36).slice(2, 9), kind: prev.kind, t: prev.t };
     set({ fx_items: [...items, it].sort((a, b) => a.t - b.t) });
     setPrev(null);
+  }
+
+  // 3D efektas: vieta – dabartinė peržiūros vieta; pridedamas iš karto ir parodomas su jūsų vaizdu
+  function addScreen(k) {
+    const x = getTime();
+    const at = Math.round((x != null ? x : +t) * 10) / 10;
+    const it = { id: Math.random().toString(36).slice(2, 9), kind: k, t: at, dur: scr.len[k] };
+    set({ fx_items: [...items, it].sort((a, b) => a.t - b.t) });
+    setT(at);
+    preview(k, at, { dur: it.dur });
+  }
+
+  function setDur(it, v) {
+    const dur = Math.min(6, Math.max(0.4, Math.round((+v || scr.len[it.kind]) * 10) / 10));
+    set({ fx_items: items.map(x => (x.id === it.id ? { ...x, dur } : x)) });
+    return dur;
   }
 
   function remove(it) {
@@ -53,6 +70,22 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
         <p className="hint">Pirmiausia sukurkite peržiūrą (▶ Peržiūra) – efektai dedami į jos laiko juostą.</p>
       ) : (
         <>
+          {scr.kinds.length > 0 && (
+            <div style={{ marginBottom: 12 }}>
+              <b>📺 3D efektai</b>
+              <div className="hint">Sustabdykite peržiūrą ten, kur norite efekto, ir spustelėkite jį – efektas
+                pridedamas toje vietoje ir iškart parodomas su jūsų vaizdu. Trukmę galite pakeisti žemiau.</div>
+              <div className="fx3d-grid">
+                {scr.kinds.map(k => (
+                  <button key={k} type="button" className="fx3d-tile" disabled={!!busy} onClick={() => addScreen(k)}
+                          title={scr.desc[k]}>
+                    <video src={`/fx3d/${k}.mp4`} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
+                    <span>{name(k)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
             <select className="input" style={{ maxWidth: 260 }} value={kind} onChange={e => { setKind(e.target.value); setPrev(null); }}
                     aria-label="Efektas">
@@ -65,10 +98,10 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
             <button type="button" className="btn small" onClick={takeTime}>📍 Paimti vietą iš peržiūros</button>
           </div>
           <div className="row" style={{ gap: 6, marginTop: 8 }}>
-            <button type="button" className="btn small accent" disabled={!!busy || !kind} onClick={preview}>
+            <button type="button" className="btn small accent" disabled={!!busy || !kind} onClick={() => preview()}>
               {busy ? `Ruošiama… ${Math.round((busy.progress || 0) * 100)}%` : "👁 Peržiūrėti efektą"}
             </button>
-            {prev && <button type="button" className="btn small gold" onClick={apply}>✓ Pritaikyti</button>}
+            {prev && !scr.kinds.includes(prev.kind) && <button type="button" className="btn small gold" onClick={apply}>✓ Pritaikyti</button>}
             {prev && <button type="button" className="btn small ghost" onClick={() => setPrev(null)}>Atšaukti</button>}
           </div>
           {prev && (
@@ -93,6 +126,18 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
                 )}
                 <button type="button" className="btn small ghost danger" onClick={() => remove(it)}>✕ Pašalinti</button>
               </div>
+              {scr.kinds.includes(it.kind) && (
+                <label className="row" style={{ gap: 6, margin: "4px 0 2px", alignItems: "center" }}>
+                  <span className="hint">Trukmė:</span>
+                  <input className="input" type="number" min="0.4" max="6" step="0.1" style={{ width: 80 }}
+                         defaultValue={it.dur || scr.len[it.kind]} key={it.id + (it.dur || "")}
+                         onBlur={e => { const d = setDur(it, e.target.value); if (d !== it.dur) preview(it.kind, it.t, { dur: d }); }}
+                         onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+                  <span className="hint">s</span>
+                  <button type="button" className="btn small ghost" disabled={!!busy}
+                          onClick={() => preview(it.kind, it.t, { dur: it.dur })}>👁 Peržiūrėti</button>
+                </label>
+              )}
               {TEXT_KINDS.includes(it.kind) && editing !== it.id && (
                 <label className="row" style={{ gap: 6, margin: "4px 0 2px", alignItems: "center" }}>
                   <span className="hint">Žodis:</span>
