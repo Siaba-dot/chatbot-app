@@ -3222,8 +3222,10 @@ def _run_fx_preview(jid, user, pid, kind, t, item):
         length = float(it.get("dur") or fxpack.LEN.get(kind, 2.5)) + 0.5
         t0 = max(0.0, min(float(t), dur - 1.0))
         seg = os.path.join(d, f"fxseg_{jid}.mp4")
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{t0:.3f}", "-i", src, "-t", f"{length:.3f}",
-                        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-c:a", "aac", seg], check=True)
+        # trumpesnė už efektą atkarpa pratęsiama paskutiniu kadru – peržiūroje matomas visas efektas
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{t0:.3f}", "-i", src, "-t", f"{length:.3f}", "-vf",
+                        f"tpad=stop_mode=clone:stop_duration={length:.3f}", "-af", "apad", "-c:v", "libx264",
+                        "-preset", "ultrafast", "-crf", "23", "-c:a", "aac", seg], check=True)
         words = [tuple(w) for w in ((proj.get("plan_cache") or {}).get("plan") or {}).get("words") or []]
         speed = float(proj["settings"].get("speed") or 1.0)
         g = engine.timeline_item(dict(it, t=t0), words, speed)

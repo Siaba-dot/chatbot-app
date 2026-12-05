@@ -20,16 +20,19 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+import officefx
 from accents import ease, persp, rot, warp
 
 KINDS = {"tvscreen": "📺 Išgaubtas ekranas", "glasspass": "🪟 Stiklo perėjimas",
-         "filmcurve": "🎞 Kino juosta 3D", "cardspin": "🃏 Pasukama 3D kortelė"}
-LEN = {"tvscreen": 2.0, "glasspass": 1.2, "filmcurve": 2.4, "cardspin": 2.2}
+         "filmcurve": "🎞 Kino juosta 3D", "cardspin": "🃏 Pasukama 3D kortelė", officefx.KIND: officefx.TITLE}
+LEN = {"tvscreen": 2.0, "glasspass": 1.2, "filmcurve": 2.4, "cardspin": 2.2, officefx.KIND: officefx.length({})}
+CALM_KINDS = (officefx.KIND,)            # kol rodoma, žodžių „įšokimai“ neperkelia kadro (skaitoma)
 DESC = {
     "tvscreen": "Klipas groja išgaubtame senojo televizoriaus ekrane su blizgiu rėmu ir stiklo atspindžiu.",
     "glasspass": "Pakrypęs stiklas pervažiuoja kadrą – už jo vaizdas lūžta, kraštu slysta šviesos blyksnis.",
     "filmcurve": "Kadras virsta vertikalia kino juosta, kuri išlinksta erdvėje ir slenka, tada grįžta.",
     "cardspin": "Visas klipas atitolsta ir pasisuka kaip standi kortelė, tada grįžta į pilną ekraną.",
+    officefx.KIND: officefx.DESC,
 }
 
 
@@ -392,7 +395,7 @@ def _card(it, W, H, n, fps):
     return draw
 
 
-DRAW = {"tvscreen": _tv, "glasspass": _glass, "filmcurve": _film, "cardspin": _card}
+DRAW = {"tvscreen": _tv, "glasspass": _glass, "filmcurve": _film, "cardspin": _card, officefx.KIND: officefx.make_draw}
 
 
 def render(src, t, it, out_path, W, H, fps=30, dur=None):
@@ -426,6 +429,8 @@ def render(src, t, it, out_path, W, H, fps=30, dur=None):
 def sfx(it, t, d):
     """Efektų garsai: [(laikas, rūšis)] – švelnūs, kad neužgožtų balso."""
     k = it["kind"]
+    if k == officefx.KIND:
+        return officefx.sfx(it, t, d)
     if k == "glasspass":
         return [(t + d * 0.25, "whoosh")]
     if k == "cardspin":
@@ -458,13 +463,13 @@ def _demo_scene(W, H, n, fps):
         yield im
 
 
-def thumbs(out_dir, W=144, H=256, fps=24):
+def thumbs(out_dir, W=144, H=256, fps=24, kinds=None):
     """Sukuria po trumpą besikartojantį pavyzdį kiekvienam efektui (web/public/fx3d/<rūšis>.mp4)."""
     import os
     os.makedirs(out_dir, exist_ok=True)
-    for kind in KINDS:
+    for kind in kinds or KINDS:
         pad = round(0.5 * fps)
-        n = round(LEN[kind] * fps)
+        n = round(LEN[kind] * fps / (officefx.THUMB_SPEEDUP if kind == officefx.KIND else 1))
         draw = DRAW[kind]({"kind": kind}, W, H, n, fps)
         frames = list(_demo_scene(W, H, n + 2 * pad, fps))
         out = os.path.join(out_dir, f"{kind}.mp4")

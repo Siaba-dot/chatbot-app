@@ -1207,6 +1207,7 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
                 with open(bp, "w", encoding="utf-8") as f:
                     f.write(bubbles_ass(bb, W, H, accent))
                 post.append(f"ass=filename='{_filter_path(bp)}':fontsdir='{_filter_path(FONT_DIR)}'")
+        calm = []
         if anims:  # animacijos: lipdukai, žymėjimai, kortelės, įžanga / pabaiga (laikai – montažo laiku)
             pl = {k: [(t / speed, v) for t, v in anims.get("plan", {}).get(k, [])]
                   for k in ("stickers", "marks", "cards", "fx")}
@@ -1215,6 +1216,7 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
             gfx = [dict(it, t=it["t"] / speed) for it in anims.get("gfx", [])
                    if it["t"] / speed < duration - fxpack.LEN.get(it.get("kind"), 2.5) * 0.6]
             spins = [it for it in gfx if it["kind"] in fxpack.SPIN_KINDS][:12]
+            calm = fxpack.calm_windows(spins, speed)  # 📊 skaitymo pauzės – be „įšokimų“
             if spins:  # 📱 / 🖼 3D efektai įdedami į patį vaizdą – spalvos, titrai ir kt. ant viršaus
                 def _spin_prog(k, n_):  # 3D efektai – ilgiausia dalis: eiga ir žinutė, kad nebūtų „sustojęs“
                     if progress:
@@ -1244,7 +1246,8 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
         # svarbiausių žodžių (*žodis*) laikai galutiniame video – akcentų priartėjimui
         punches = []
         if punch and subs_words:
-            punches = [a0 / speed for w, a0, _ in subs_words if video_editor.is_key(w)]
+            punches = [a0 / speed for w, a0, _ in subs_words if video_editor.is_key(w)
+                       and not any(a - 0.6 <= a0 / speed <= b for a, b in calm)]
         vfps = round(fps * speed, 3)  # po pagreitinimo (setpts) kadrų dažnis didesnis – priartinimas turi jį žinoti
         punch_f = punch_filters(W, H, punches, fps=vfps)
         if moment:  # akimirkos metu kadras švelniai priartėja (titrai – kartu su vaizdu)
