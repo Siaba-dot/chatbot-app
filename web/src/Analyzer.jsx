@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api, upload, waitJob } from "./api.js";
 
-// 🔍 Populiaraus video analizė: kas jame veikia (kabliukai, struktūra, grafika, CTA) ir naujas scenarijus jūsų tema.
+// 🔍 Populiaraus video analizė: kas jame veikia (kabliukai, struktūra, grafika, CTA) ir keli scenarijai jūsų sričiai.
 // Naršyklė tik įkelia failą ir rodo rezultatą – analizę, limitus ir teises sprendžia serveris.
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const span = (a, b) => `${fmt(a)}–${fmt(b)}`;
@@ -12,7 +12,10 @@ function Section({ title, children }) {
 
 function Result({ a, onPrompter, onVoice, onDelete }) {
   const [showText, setShowText] = useState(false);
-  const ns = a.new_script || {};
+  const [pick, setPick] = useState(0);
+  // senos analizės turi vieną new_script, naujos – kelis scripts (skirtingi kampai vartotojo sričiai)
+  const scripts = a.scripts || (a.new_script && a.new_script.text ? [a.new_script] : []);
+  const ns = scripts[Math.min(pick, scripts.length - 1)] || {};
   return (
     <div className="card section analysis">
       <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
@@ -72,9 +75,18 @@ function Result({ a, onPrompter, onVoice, onDelete }) {
         </Section>
       )}
 
-      {ns.text && (
-        <Section title={`🎬 Naujas scenarijus${a.topic ? ` – ${a.topic}` : ""}`}>
+      {scripts.length > 0 && (
+        <Section title={`🎬 Scenarijai jūsų sričiai${a.niche ? ` – ${a.niche}` : a.topic ? ` – ${a.topic}` : ""}`}>
+          {scripts.length > 1 && (
+            <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+              {scripts.map((s, i) => (
+                <button key={i} className={`btn small ${i === pick ? "accent" : "ghost"}`} onClick={() => setPick(i)}>
+                  {i + 1}. {s.angle || s.title || "Variantas"}</button>
+              ))}
+            </div>
+          )}
           {ns.title && <div><b>{ns.title}</b></div>}
+          {ns.adapted && <div className="hint" style={{ margin: "2px 0 6px" }}>🔁 {ns.adapted}</div>}
           {ns.scenes.length > 0 ? (
             <div className="table-wrap"><table className="an-table"><tbody>
               {ns.scenes.map((s, i) => (
@@ -102,13 +114,14 @@ export default function Analyzer({ id, user, setJob, setError, setToast, onPromp
   const [list, setList] = useState([]);
   const [left, setLeft] = useState(user.analyses_left);
   const [topic, setTopic] = useState("");
+  const [niche, setNiche] = useState("");
   const [busy, setBusy] = useState(false);
   const file = useRef(null);
   const allowed = user.plan === "premium" || user.plan === "admin";
 
   useEffect(() => {
     if (!open) return;
-    api(`/projects/${id}/analyses`).then(r => { setList(r.analyses); setLeft(r.left); }).catch(() => {});
+    api(`/projects/${id}/analyses`).then(r => { setList(r.analyses); setLeft(r.left); setNiche(n => n || r.niche || ""); }).catch(() => {});
   }, [open, id]);
 
   async function run(f) {
@@ -116,12 +129,12 @@ export default function Analyzer({ id, user, setJob, setError, setToast, onPromp
     setError("");
     setBusy(true);
     try {
-      const j = await upload(`/projects/${id}/analyze`, f, { fields: { topic } });
+      const j = await upload(`/projects/${id}/analyze`, f, { fields: { topic, niche } });
       setJob(j);
       const done = await waitJob(j.id, setJob);
       setList(l => [done.result, ...l.filter(x => x.id !== done.result.id)]);
       setLeft(x => (x == null ? x : Math.max(0, x - 1)));
-      setToast("Analizė paruošta 🔍 – žemiau rasite naują scenarijų");
+      setToast("Analizė paruošta 🔍 – žemiau rasite scenarijus jūsų sričiai");
     } catch (e) {
       if (e.status === 499) setToast("Analizė sustabdyta ■"); else setError(e.message);
     } finally { setJob(null); setBusy(false); }
@@ -139,20 +152,25 @@ export default function Analyzer({ id, user, setJob, setError, setToast, onPromp
         <>
           <div className="hint" style={{ marginTop: 6 }}>
             Įkelkite sėkmingą video (iki 3 min.) – gausite pirmų 3 sekundžių analizę, kabliukus, montažo struktūrą pagal
-            sekundes, grafiką, CTA ir <b>naują originalų scenarijų</b> jūsų tema pagal tą pačią struktūrą (svetimas tekstas
-            nekopijuojamas). Video po analizės ištrinamas.
+            sekundes, grafiką, CTA ir <b>kelis scenarijų variantus jūsų sričiai</b>: iš populiaraus video perimama tik
+            struktūra ir technikos, o tema, pavyzdžiai ir kvietimas veikti – jūsų verslo (svetimas tekstas nekopijuojamas).
+            Video po analizės ištrinamas.
           </div>
           {!allowed ? (
             <div className="hint" style={{ marginTop: 8 }}>⭐ Video analizė – Premium plane.</div>
           ) : (
             <>
-              <div className="field" style={{ marginTop: 10 }}><label>Jūsų tema naujam scenarijui (nebūtina)</label>
+              <div className="field" style={{ marginTop: 10 }}><label>Jūsų sritis / verslas (įsimenama)</label>
+                <input className="input" value={niche} maxLength={200} onChange={e => setNiche(e.target.value)}
+                       placeholder="pvz. manikiūro salonas Kaune, valymo paslaugos įmonėms" /></div>
+              <div className="field"><label>Konkreti tema ar tikslas (nebūtina)</label>
                 <input className="input" value={topic} maxLength={300} onChange={e => setTopic(e.target.value)}
-                       placeholder="pvz. manikiūras su gelio laku, nauji klientai" /></div>
+                       placeholder="pvz. gelio lakas, nauji klientai prieš šventes" /></div>
               <div className="row" style={{ gap: 8, alignItems: "center" }}>
-                <button className="btn gold" disabled={busy || left === 0} onClick={() => file.current.click()}>
+                <button className="btn gold" disabled={busy || left === 0 || !niche.trim()} onClick={() => file.current.click()}>
                   {busy ? "Analizuojama…" : "⬆ Įkelti video analizei"}</button>
                 {left != null && <span className="hint">Šį mėnesį liko: {left}</span>}
+                {!niche.trim() && <span className="hint">Pirma įrašykite savo sritį</span>}
               </div>
               <input ref={file} type="file" accept="video/*" hidden onChange={e => { run(e.target.files[0]); e.target.value = ""; }} />
             </>

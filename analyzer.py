@@ -1,11 +1,12 @@
-"""🔍 Populiaraus video analizė: ką daro sėkmingas video ir naujas originalus scenarijus pagal jo struktūrą.
+"""🔍 Populiaraus video analizė: ką daro sėkmingas video ir keli nauji scenarijai vartotojo sričiai.
 
 Iš įkelto failo (be nuorodų į socialinius tinklus):
   • kalba – tekstu su laikais (Whisper);
   • kirpimai – ffmpeg scenos pokyčiai;
   • kadrai – pirmos 3 s tankiai, po vieną kiekvienam planui, pabaiga (CTA);
-  • viskas kartu – AI (vaizdas + tekstas) -> kabliukai, struktūra pagal sekundes, grafika, CTA, naujas scenarijus.
-Naujas scenarijus perima tik STRUKTŪRĄ – svetimo teksto nekopijuoja (tai įrašyta į AI nurodymus).
+  • viskas kartu – AI (vaizdas + tekstas) -> kabliukai, struktūra pagal sekundes, grafika, CTA ir keli scenarijai.
+Scenarijai perima tik STRUKTŪRĄ ir technikas, o turinys – vartotojo srities (niche): svetimo video temos,
+pavyzdžių ir teksto nekopijuoja (tai įrašyta į AI nurodymus).
 """
 import base64
 import json
@@ -54,14 +55,24 @@ def grab_jpeg(path, t, side=FRAME_SIDE):
     return raw or None
 
 
+SCRIPTS = 3                # kiek scenarijų variantų gauna vartotojas (skirtingi kampai)
+
 SYSTEM = (
     "You are an expert short-form video strategist (Reels, TikTok, Shorts). You get a successful video as: its "
     "spoken transcript with timestamps, its cut times, and frames with timestamps. Analyse WHY it works, precisely "
     "and concretely, referring to seconds. Write everything in {language}, with perfect grammar and diacritics. "
-    "Then write a NEW ORIGINAL script on the user's topic that reuses only the STRUCTURE, pacing and techniques "
-    "(hook type, order of parts, length of parts, CTA type) – never copy or paraphrase the original's sentences, "
-    "brand names or claims. If the user gave no topic, use the same business area as the original but a "
-    "different angle. Text in frames (captions, titles) counts as on-screen text. Reply only JSON:\n"
+    "Then write {n} NEW ORIGINAL scripts for the USER'S OWN business area (field \"user_niche\"; optional "
+    "\"user_topic\" narrows it). The analysed video is ONLY a template: reuse its STRUCTURE, pacing and techniques "
+    "(hook type, order of parts, length of parts, graphics, CTA type) but NEVER its subject, product, profession, "
+    "examples, brand names, claims or sentences. Every scene must be about the user's niche: its customers, their "
+    "real problems and objections, the user's services/products, words this audience uses, what can realistically "
+    "be filmed in that business, and a CTA that fits it (booking, visit, call, comment, etc.). If the original "
+    "is from a different field, translate each technique into the user's field (e.g. a chef's 'one mistake' hook "
+    "becomes a hairdresser's 'one mistake' hook about hair). The {n} scripts must differ in angle and hook "
+    "(e.g. mistake/myth, before-after or result, behind the scenes or story, tips list, objection or price) – "
+    "not rewordings of each other. If user_niche is missing, use user_topic; only if both are missing, keep the "
+    "original's area but take clearly different angles. Text in frames (captions, titles) counts as on-screen "
+    "text. Reply only JSON:\n"
     "{{\"summary\": \"1-2 sentences: what the video is and why it works\",\n"
     " \"first3\": {{\"what\": \"what happens in 0-3 s (sound, picture, text)\", \"why\": \"why it stops scrolling\", "
     "\"score\": 1-10}},\n"
@@ -75,8 +86,10 @@ SYSTEM = (
     " \"cta\": {{\"at\": s, \"text\": \"what viewer is asked to do\", \"type\": \"komentaras|sekti|nuoroda|išsaugoti|"
     "pirkti|kita\", \"why\": \"why it works or how to improve\"}},\n"
     " \"principles\": [\"3-6 reusable lessons\"],\n"
-    " \"new_script\": {{\"title\": \"short\", \"text\": \"full spoken script\", \"scenes\": [{{\"from\": s, \"to\": s, "
-    "\"say\": \"spoken words\", \"show\": \"what to film\", \"on_screen\": \"text on screen or empty\"}}]}}}}"
+    " \"scripts\": [{{\"title\": \"short\", \"angle\": \"the angle in 2-5 words\", "
+    "\"adapted\": \"1 sentence: which technique of the original was moved into the user's niche and how\", "
+    "\"text\": \"full spoken script\", \"scenes\": [{{\"from\": s, \"to\": s, "
+    "\"say\": \"spoken words\", \"show\": \"what to film\", \"on_screen\": \"text on screen or empty\"}}]}}]}}"
 )
 
 
@@ -86,7 +99,7 @@ def _ask(client, content, language):
         try:
             r = client.chat.completions.create(
                 model=m, temperature=0.4, response_format={"type": "json_object"},
-                messages=[{"role": "system", "content": SYSTEM.format(language=language)},
+                messages=[{"role": "system", "content": SYSTEM.format(language=language, n=SCRIPTS)},
                           {"role": "user", "content": content}])
             return json.loads(r.choices[0].message.content)
         except Exception as e:  # modelis nepasiekiamas ar atsakymas ne JSON – bandom kitą
@@ -105,9 +118,18 @@ def _txt(x, n=600):
     return str(x or "").strip()[:n]
 
 
+def _script(ns):
+    return {"title": _txt(ns.get("title"), 120), "angle": _txt(ns.get("angle"), 80),
+            "adapted": _txt(ns.get("adapted"), 300), "text": _txt(ns.get("text"), 4000),
+            "scenes": [{"from": _num(s.get("from")), "to": _num(s.get("to")), "say": _txt(s.get("say"), 600),
+                        "show": _txt(s.get("show"), 300), "on_screen": _txt(s.get("on_screen"), 160)}
+                       for s in (ns.get("scenes") or []) if isinstance(s, dict)][:15]}
+
+
 def clean(j, duration):
     """AI atsakymas -> tik laukiami laukai, tekstai apriboti, laikai – skaičiai (naršyklė rodo tik tai)."""
-    f3, hk, cta, ns = (j.get(k) if isinstance(j.get(k), dict) else {} for k in ("first3", "hooks", "cta", "new_script"))
+    f3, hk, cta = (j.get(k) if isinstance(j.get(k), dict) else {} for k in ("first3", "hooks", "cta"))
+    scripts = j.get("scripts") if isinstance(j.get("scripts"), list) else [j.get("new_script")]  # senas atsakymas
     lst = lambda k: [x for x in (j.get(k) or []) if isinstance(x, dict)][:20]  # noqa: E731
     return {
         "summary": _txt(j.get("summary")),
@@ -122,15 +144,12 @@ def clean(j, duration):
         "cta": {"at": _num(cta.get("at")), "text": _txt(cta.get("text")), "type": _txt(cta.get("type"), 30),
                 "why": _txt(cta.get("why"))},
         "principles": [_txt(p, 300) for p in (j.get("principles") or []) if isinstance(p, str)][:8],
-        "new_script": {"title": _txt(ns.get("title"), 120), "text": _txt(ns.get("text"), 4000),
-                       "scenes": [{"from": _num(s.get("from")), "to": _num(s.get("to")), "say": _txt(s.get("say"), 600),
-                                   "show": _txt(s.get("show"), 300), "on_screen": _txt(s.get("on_screen"), 160)}
-                                  for s in (ns.get("scenes") or []) if isinstance(s, dict)][:15]},
+        "scripts": [x for x in (_script(x) for x in scripts if isinstance(x, dict)) if x["text"]][:SCRIPTS + 2],
     }
 
 
-def analyze(client, path, topic="", language="Lithuanian", progress=None):
-    """Visa analizė. progress(dalis, tekstas) – eiga. Grąžina žodyną (žr. clean) + transkripciją ir kirpimus."""
+def analyze(client, path, topic="", language="Lithuanian", progress=None, niche=""):
+    """Visa analizė. niche – vartotojo sritis, kuriai rašomi scenarijai. progress(dalis, tekstas) – eiga. Grąžina žodyną (žr. clean) + transkripciją ir kirpimus."""
     step = progress or (lambda *_: None)
     info = video_editor.probe(path)
     duration = min(float(info.get("duration") or 0), MAX_SECONDS)
@@ -148,7 +167,8 @@ def analyze(client, path, topic="", language="Lithuanian", progress=None):
     cuts = scene_cuts(path, duration)
     step(0.5, "Žiūriu kadrus…")
     content = [{"type": "text", "text": json.dumps({
-        "topic_for_new_script": topic.strip()[:300] or None,
+        "user_niche": niche.strip()[:200] or None,
+        "user_topic": topic.strip()[:300] or None,
         "duration_s": round(duration, 1),
         "cuts_s": cuts[:120],
         "transcript": [{"from": round(a, 1), "to": round(b, 1), "text": t} for t, a, b in segments][:200],
@@ -159,7 +179,7 @@ def analyze(client, path, topic="", language="Lithuanian", progress=None):
             content.append({"type": "text", "text": f"Frame at {t:.1f} s"})
             content.append({"type": "image_url", "image_url": {
                 "url": "data:image/jpeg;base64," + base64.b64encode(jpg).decode(), "detail": "low"}})
-    step(0.7, "Analizuoju struktūrą ir rašau naują scenarijų…")
+    step(0.7, "Analizuoju struktūrą ir rašau scenarijus jūsų sričiai…")
     result = clean(_ask(client, content, language), duration)
     result["transcript"] = [{"from": round(a, 1), "to": round(b, 1), "text": t} for t, a, b in segments]
     result["cuts"] = cuts
