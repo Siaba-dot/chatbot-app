@@ -70,26 +70,26 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
         Sustabdykite peržiūrą norimoje vietoje, pasirinkite efektą ir pažiūrėkite, kaip jis atrodys – tik tada pritaikykite.
         {items.length > 0 && " Kai efektai sudėti čia, automatinis grafikos parinkimas nenaudojamas."}
       </div>
+      {scr.kinds.length > 0 && (
+        <div style={{ marginBottom: 12 }}>
+          <b>📺 3D efektai</b>
+          <div className="hint">Sustabdykite peržiūrą ten, kur norite efekto, ir spustelėkite jį – efektas
+            pridedamas toje vietoje ir iškart parodomas su jūsų vaizdu. Trukmę galite pakeisti žemiau.</div>
+          <div className="fx3d-grid">
+            {scr.kinds.map(k => (
+              <button key={k} type="button" className="fx3d-tile" disabled={!!busy || !hasPreview} onClick={() => addScreen(k)}
+                      title={scr.desc[k]}>
+                <video src={`/fx3d/${k}.mp4`} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
+                <span>{name(k)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {!hasPreview ? (
         <p className="hint">Pirmiausia sukurkite peržiūrą (▶ Peržiūra) – efektai dedami į jos laiko juostą.</p>
       ) : (
         <>
-          {scr.kinds.length > 0 && (
-            <div style={{ marginBottom: 12 }}>
-              <b>📺 3D efektai</b>
-              <div className="hint">Sustabdykite peržiūrą ten, kur norite efekto, ir spustelėkite jį – efektas
-                pridedamas toje vietoje ir iškart parodomas su jūsų vaizdu. Trukmę galite pakeisti žemiau.</div>
-              <div className="fx3d-grid">
-                {scr.kinds.map(k => (
-                  <button key={k} type="button" className="fx3d-tile" disabled={!!busy} onClick={() => addScreen(k)}
-                          title={scr.desc[k]}>
-                    <video src={`/fx3d/${k}.mp4`} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
-                    <span>{name(k)}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
             <select className="input" style={{ maxWidth: 260 }} value={kind} onChange={e => { setKind(e.target.value); setPrev(null); }}
                     aria-label="Efektas">

@@ -875,8 +875,10 @@ export default function Editor({ id, user }) {
               <Switch on={s.anims.outro} onChange={v => setAnim("outro", v)} title="🙏 Pabaiga" desc="Padėka ir paskyra po video." />
             </div>
             <div className="section">
-              <h3>🧊 3D efektai</h3>
-              <div className="hint">Vaizdas virsta telefonu, kompiuteriu ar paveikslu, kuris sukasi erdvėje. Titrai lieka viršuje.</div>
+              <h3>🧊 Automatiniai 3D efektai</h3>
+              <div className="hint">Vaizdas virsta telefonu, kompiuteriu ar paveikslu, kuris sukasi erdvėje. Titrai lieka viršuje.
+                Efektai su judančiais pavyzdžiais (išgaubtas ekranas, stiklas, kino juosta, kortelė, „Iš ataskaitos į Excel ir Word“)
+                – aukščiau, skiltyje „🎯 Efektai ir akcentai laiko juostoje“.</div>
               <div className="chips">
                 {Object.entries(opts.gfx).filter(([k]) => FX3D.includes(k)).map(([k, label]) => (
                   <button key={k} type="button" className={"chip" + (s.gfx_kinds.includes(k) ? " on" : "")}
