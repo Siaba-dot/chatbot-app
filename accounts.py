@@ -392,6 +392,36 @@ def plans_html():
 """
 
 
+# ---------- Kliento sritis (verslas, niša): pagal ją AI pritaiko scenarijus ----------
+def _profiles_file():
+    return os.path.join(DATA_DIR, "profiles.json")
+
+
+def get_niche(username):
+    """Kliento nurodyta sritis (pvz. „manikiūro salonas Vilniuje“) arba tuščias tekstas."""
+    try:
+        with open(_profiles_file(), encoding="utf-8") as f:
+            return str((json.load(f).get(username) or {}).get("niche") or "")
+    except Exception:
+        return ""
+
+
+def set_niche(username, niche):
+    """Įsimena kliento sritį, kad kitą kartą nereikėtų rašyti iš naujo."""
+    with _lock:
+        try:
+            with open(_profiles_file(), encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            data = {}
+        data.setdefault(username, {})["niche"] = str(niche or "").strip()[:200]
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = _profiles_file() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.replace(tmp, _profiles_file())
+
+
 # ---------- Balso atpažinimo minučių apskaita ----------
 
 def _month():
