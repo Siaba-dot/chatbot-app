@@ -49,6 +49,7 @@ app = FastAPI(title="Reels montavimo studija API", version="1.0", docs_url="/api
               openapi_url="/api/openapi.json", redoc_url=None)
 _jobs = {}
 _jobs_lock = threading.Lock()
+_proj_lock = threading.Lock()  # projekto failo keitimai (nustatymai ir titrai vienu metu neturi vienas kito perrašyti)
 _pool = ThreadPoolExecutor(max_workers=int(os.environ.get("REELS_API_WORKERS", "2")))
 
 
@@ -1599,16 +1600,18 @@ class SettingsBody(BaseModel):
 
 @app.put("/api/projects/{pid}/settings")
 def update_settings(pid: str, body: SettingsBody, user=Depends(current_user)):
-    proj = _load(user, pid)
-    old = proj["settings"]
-    proj["settings"] = engine.settings_with_defaults(dict(old, **body.settings))
-    # pasikeitus formatui, perėjimui ar kalbai – medžiagą reikės paruošti iš naujo
-    if any(proj["settings"].get(k) != old.get(k) for k in ("format", "fit", "transition", "remove_silence", "subtitles",
-                                                             "subtitle_language", "subtitle_text")):
-        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    if body.title is not None:
-        proj["title"] = body.title.strip()[:80] or proj["title"]
-    _save(user, proj)
+    with _proj_lock:
+        proj = _load(user, pid)
+        old = proj["settings"]
+        proj["settings"] = engine.settings_with_defaults(dict(old, **body.settings))
+        prep_keys, text_keys = ("format", "fit", "transition", "remove_silence"), ("subtitles", "subtitle_language", "subtitle_text")
+        changed = {k for k in prep_keys + text_keys if proj["settings"].get(k) != old.get(k)}
+        if changed:  # medžiagą reikės paruošti iš naujo; pataisyti titrai išlieka, jei nesikeitė kalba ar tekstas
+            proj["keep_texts"] = None if changed & set(text_keys) else proj.get("line_texts") or proj.get("keep_texts")
+            proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
+        if body.title is not None:
+            proj["title"] = body.title.strip()[:80] or proj["title"]
+        _save(user, proj)
     return _public(proj)
 
 
@@ -2155,6 +2158,8 @@ def _run_job(jid, user, pid, kind, quick, words):
         if prep is not None and client is not None and proj["settings"]["subtitles"] and not proj.get("prep_ai"):
             prep = None  # paruošta dar be AI (pvz. prieš įrašant raktą) – dabar atpažinsim kalbą
         if prep is None:
+            if kind != "prepare":  # paruošiama iš naujo kuriant video – pataisyti titrai neturi dingti
+                proj["keep_texts"] = proj.get("line_texts") or proj.get("keep_texts")
             prep = engine.prepare(proj["clips"], proj["settings"], d, client, say,
                                   lambda p: _job_update(jid, progress=round(p * (1 if kind == "prepare" else 0.35),
                                                                             3)), vo_path=vo_path)
@@ -2165,9 +2170,8 @@ def _run_job(jid, user, pid, kind, quick, words):
             proj["prep_ai"] = client is not None
             _save(user, proj)
         if kind == "prepare":
-            mode = prep["analysis"].get("subtitle_mode")
             _job_update(jid, status="done", progress=1.0, message="Paruošta",
-                        result={"words": proj["words"], "mode": mode,
+                        result={"words": proj["words"], "mode": prep["analysis"].get("subtitle_mode"),
                                 "note": "" if proj["words"] else
                                 ("Kalbos neaptikta – patikrinkite, ar įraše girdisi balsas." if client is not None
                                  else "Automatinis atpažinimas neįjungtas – įrašykite titrų tekstą ranka.")})
@@ -2258,13 +2262,14 @@ class LinesBody(BaseModel):
 @app.put("/api/projects/{pid}/lines")
 def update_lines(pid: str, body: LinesBody, user=Depends(current_user)):
     """Pataisyti titrų sakiniai (tuščias – sakinys pašalinamas)."""
-    proj = _load(user, pid)
-    if not proj.get("lines"):
-        raise HTTPException(400, "Pirmiausia paruoškite titrus")
-    texts = [str(t)[:300] for t in body.lines][:len(proj["lines"])]
-    texts += [t for _, _, t in proj["lines"][len(texts):]]
-    proj["line_texts"] = None if texts == [t for _, _, t in proj["lines"]] else texts
-    _save(user, proj)
+    with _proj_lock:
+        proj = _load(user, pid)
+        if not proj.get("lines"):
+            raise HTTPException(400, "Pirmiausia paruoškite titrus")
+        orig = [t for _, _, t in proj["lines"]]
+        texts = [str(t)[:300] for t in body.lines][:len(orig)] + orig[len(body.lines):]
+        proj["line_texts"] = None if texts == orig else texts
+        _save(user, proj)
     return _public(proj)
 
 

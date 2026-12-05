@@ -107,6 +107,7 @@ export default function Editor({ id, user }) {
   const [toast, setToast] = useState("");
   const [lines, setLines] = useState(null);
   const saveTimer = useRef(null);
+  const linesSaving = useRef(Promise.resolve());  // vykstantis titrų išsaugojimas – video kuriamas tik po jo
   const fileInput = useRef(null);
   const camInput = useRef(null);
   const previewVideo = useRef(null);              // peržiūros grotuvas – efektų vietai laiko juostoje
@@ -256,6 +257,7 @@ export default function Editor({ id, user }) {
         setToast(r.note || `Titrai paruošti: ${(r.words || []).length} žodž. ✓`);
         setTab("subs");
       } else {
+        await flushLines();
         await api(`/projects/${id}/settings`, { method: "PUT", body: { settings: settingsNow || s } });
         const j = await api(`/projects/${id}/render`, { method: "POST", body: { quick: kind === "preview" } });
         setJob(j);
@@ -366,10 +368,22 @@ export default function Editor({ id, user }) {
     try { setJob(await api(`/jobs/${job.id}/cancel`, { method: "POST" })); } catch (e) { setError(e.message); }
   }
 
-  async function saveLines(next) {
+  function savedLines(p) {
+    return p && p.prepared ? (p.line_texts || (p.lines || []).map(l => l[2])) : null;
+  }
+
+  function saveLines(next) {
     setLines(next);
-    try { setProj(await api(`/projects/${id}/lines`, { method: "PUT", body: { lines: next } })); }
-    catch (e) { setError(e.message); }
+    const p = linesSaving.current.then(() => api(`/projects/${id}/lines`, { method: "PUT", body: { lines: next } }))
+      .then(setProj, e => setError(e.message));
+    linesSaving.current = p;
+    return p;
+  }
+
+  // ✍ pataisyti, bet dar neišsaugoti titrai (pvz. iškart paspaudus „Kurti video“) išsaugomi prieš kuriant video
+  async function flushLines() {
+    if (lines && proj && proj.prepared && JSON.stringify(lines) !== JSON.stringify(savedLines(proj))) saveLines(lines);
+    await linesSaving.current;
   }
 
   // 📐 kiti formatai (16:9, 4:5) kuriami po pagrindinio video – sekam eigą ir atnaujinam, kai paruošti
@@ -816,9 +830,9 @@ export default function Editor({ id, user }) {
                   {proj.lines.map((l, i) => (
                     <div className="line" key={i}>
                       <span>{fmtTime(l[0])}</span>
-                      <input className="input" defaultValue={lines[i]} onBlur={e => {
-                        if (e.target.value !== lines[i]) { const n = [...lines]; n[i] = e.target.value; saveLines(n); }
-                      }} />
+                      <input className="input" value={lines[i] ?? ""}
+                             onChange={e => { const v = e.target.value; setLines(x => x.map((t, k) => (k === i ? v : t))); }}
+                             onBlur={() => { const was = savedLines(proj) || []; if (lines[i] !== was[i]) saveLines(lines); }} />
                     </div>
                   ))}
                 </div>
