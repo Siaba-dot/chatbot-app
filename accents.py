@@ -100,7 +100,7 @@ def coeffs(src, dst):
     return np.linalg.solve(np.array(m, float), np.array([c for uv in src for c in uv], float)).tolist()
 
 
-def warp(img, quad, W, H):
+def warp(img, quad, W, H, resample=Image.BICUBIC):
     xs, ys = [p[0] for p in quad], [p[1] for p in quad]
     x0, y0 = max(0, int(min(xs)) - 1), max(0, int(min(ys)) - 1)
     x1, y1 = min(W, int(max(xs)) + 2), min(H, int(max(ys)) + 2)
@@ -111,7 +111,7 @@ def warp(img, quad, W, H):
                     [(x - x0, y - y0) for x, y in quad])
     except np.linalg.LinAlgError:
         return None
-    return img.transform((x1 - x0, y1 - y0), Image.PERSPECTIVE, co, Image.BICUBIC), x0, y0
+    return img.transform((x1 - x0, y1 - y0), Image.PERSPECTIVE, co, resample), x0, y0
 
 
 def fade(img, a):

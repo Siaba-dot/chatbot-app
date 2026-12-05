@@ -18,7 +18,7 @@ import math
 import subprocess
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from accents import ease, persp, rot, warp
 
@@ -156,24 +156,47 @@ def _glass(it, W, H, n, fps):
 
 
 # ======================= 🎞 kino juosta 3D =======================
+FILM_PERFS = 8                  # perforacijos skylutės vieno kadro šone (tankis kaip 35 mm juostoje)
+
+
 def _film_cell(W, H):
-    """Kino juostos langelis (tamsus, su perforacija abiejuose kraštuose); turinio vieta – (x, y, w, h)."""
-    side, gap = int(W * 0.17), int(H * 0.035)
+    """Tikroviškas 35 mm kino juostos langelis: rusvai juodas pagrindas su blizgiu kraštu, perforacija su nusklembtais
+    kraštais, gintarinės kraštų žymos ir juoda kadro linija; turinio vieta – (x, y, w, h)."""
+    side, gap = int(W * 0.19), max(4, int(H * 0.022))
     cw, ch = W + 2 * side, H + gap
-    cell = Image.new("RGBA", (cw, ch), (14, 14, 16, 255))
+    yy = np.linspace(0, 1, ch, dtype=np.float32)[:, None]
+    xx = np.abs(np.linspace(-1, 1, cw, dtype=np.float32))[None, :]
+    base = 22 + 10 * xx ** 6 + 4 * np.sin(yy * 40) ** 2                 # plastiko pagrindas, šviesesni kraštai
+    rgb = np.dstack([base * 1.18, base * 0.95, base * 0.78]).clip(0, 255).astype(np.uint8)
+    cell = Image.fromarray(rgb).convert("RGBA")
     g = ImageDraw.Draw(cell)
-    hw, hh = int(side * 0.42), int(side * 0.30)
-    for j in range(6):
-        y = int(ch * (j + 0.5) / 6 - hh / 2)
-        for x in (int(side * 0.29), cw - int(side * 0.29) - hw):
-            g.rounded_rectangle((x, y, x + hw, y + hh), int(hh * 0.25), fill=(0, 0, 0, 0))
-    g.line((side - 3, 0, side - 3, ch), fill=(52, 46, 40, 255), width=2)
-    g.line((cw - side + 2, 0, cw - side + 2, ch), fill=(52, 46, 40, 255), width=2)
+    hw, hh = int(W * 0.105), int(W * 0.075)
+    r = max(2, int(hh * 0.22))
+    pitch = ch / FILM_PERFS
+    for j in range(FILM_PERFS):
+        y = int(pitch * (j + 0.5) - hh / 2)
+        for x in (int(side * 0.36 - hw / 2), int(cw - side * 0.36 - hw / 2)):
+            g.rounded_rectangle((x - 2, y - 2, x + hw + 2, y + hh + 2), r + 2, fill=(62, 50, 40, 255))  # nusklembtas kraštas
+            g.rounded_rectangle((x, y, x + hw, y + hh), r, fill=(0, 0, 0, 0))
+    # kraštų žymos (kadro numeriai) – kaip ant tikros juostos, pasuktos 90°
+    from PIL import ImageFont
+    import video_editor
+    try:
+        font = ImageFont.truetype(f"{video_editor.FONT_DIR}/Montserrat_900Black.ttf", max(8, int(side * 0.13)))
+    except OSError:
+        font = ImageFont.load_default()
+    for j, label in enumerate(("◂ 24", "24A ▸")):
+        tw = int(font.getlength(label)) + 4
+        txt = Image.new("RGBA", (tw, int(side * 0.2)), (0, 0, 0, 0))
+        ImageDraw.Draw(txt).text((2, 0), label, font=font, fill=(226, 152, 58, 170))
+        txt = txt.rotate(90, expand=True)
+        cell.alpha_composite(txt, (int(cw - side * 0.10 - txt.width), int(ch * (0.25 + 0.5 * j) - txt.height / 2)))
+    g.rectangle((side - 2, 0, cw - side + 1, ch), fill=(6, 5, 5, 255))                                # kadro linija
     return cell, (side, gap // 2, W, H)
 
 
 FILM_SCROLL = (0.18, 0.64, 2)   # kino juosta slenka nuo efekto dalies 0.18, trunka 0.64 dalies, pervažiuoja 2 langelius
-FILM_CLICKS = 24                # projektoriaus spragtelėjimai vienam langeliui (4 kiekvienai perforacijai)
+FILM_CLICKS = FILM_PERFS * 3    # projektoriaus spragtelėjimai vienam langeliui (3 kiekvienai perforacijai)
 
 
 def _film_scroll(u):
@@ -192,35 +215,76 @@ def _film_clicks(t, d):
     return out
 
 
+def _vblur(img, r):
+    """Vertikalus judesio suliejimas (juosta greitai slenka) – tik išilgai juostos."""
+    if r < 2:
+        return img
+    try:
+        return img.filter(ImageFilter.BoxBlur((0, r)))
+    except TypeError:          # sena Pillow versija – suliejama abiem kryptimis, bet silpniau
+        return img.filter(ImageFilter.BoxBlur(r / 4))
+
+
 def _film(it, W, H, n, fps):
     d = n / fps
     tmpl, (ox, oy, _, _) = _film_cell(W, H)
     cw, ch = tmpl.size
     scale_min = 0.46                     # juostos langelio turinys – ~46 % ekrano pločio
     D = H * 1.7
+    rng = np.random.default_rng(7)
+    g = rng.normal(0, 9, (H // 2 + 16, W // 2 + 16))
+    gpos = Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)).resize((W + 32, H + 32), Image.NEAREST)
+    gneg = Image.fromarray(np.clip(-g, 0, 255).astype(np.uint8)).resize((W + 32, H + 32), Image.NEAREST)
+    yy = np.linspace(-1, 1, H, dtype=np.float32)[:, None]
+    xx = np.linspace(-1, 1, W, dtype=np.float32)[None, :]
+    vign = 1 - 0.22 * (xx ** 2 + yy ** 2) ** 1.5                         # kadro kraštai tamsėja (projektoriaus šviesa)
+    look = Image.fromarray(np.dstack([vign * 255 * 1.0, vign * 255 * 0.96, vign * 255 * 0.88]).clip(0, 255)
+                           .astype(np.uint8))                              # šiltas atspalvis + vinjetė (dauginama)
+    band = np.exp(-((np.linspace(0, 1, H, dtype=np.float32) - 0.42) / 0.09) ** 2)   # šviesos atspindys blizgiame plastike
+    sheen = Image.fromarray(np.broadcast_to((band * 255)[:, None], (H, W)).astype(np.uint8))
+    white = Image.new("RGB", (W, H), (255, 255, 255))
+    cache = {}
+
+    def film_look(fr, e, k):
+        """Kadras ant juostos: šiltas atspalvis, vinjetė, grūdėtumas (proporcingai e – pradžia ir pabaiga be šuolio)."""
+        q = round(e * 16) / 16
+        if q not in cache:
+            cache.clear()
+            cache[q] = Image.blend(white, look, q)
+        out = ImageChops.multiply(fr, cache[q])
+        ox_, oy_ = (k * 7) % 32, (k * 13) % 32
+        box = (ox_, oy_, ox_ + W, oy_ + H)
+        lut = [int(v * q) for v in range(256)]
+        pos, neg = gpos.crop(box).point(lut), gneg.crop(box).point(lut)
+        out = ImageChops.add(out, Image.merge("RGB", (pos, pos, pos)))
+        return ImageChops.subtract(out, Image.merge("RGB", (neg, neg, neg)))
 
     def draw(fr, u):
         e = _ramp(u, d, edge=0.55)
         if e <= 0.001:
             return fr
+        k = int(round(u * (n - 1)))
         z = 1 + (scale_min - 1) * e                         # kamera atitolsta
         curve = e                                           # išlinkimas atsiranda kartu
         scroll = _film_scroll(u)                            # pervažiuoja du langelius ir sustoja ties savo kadru
+        speed = abs(_film_scroll(min(1.0, u + 0.5 / n)) - _film_scroll(max(0.0, u - 0.5 / n)))  # langeliai per kadrą
         cell = tmpl.copy()
-        cell.paste(fr, (ox, oy))
-        cv = _dark_bg(fr, 0.30 + 0.7 * (1 - e))
+        cell.paste(film_look(fr, e, k), (ox, oy))
+        cell = _vblur(cell, min(ch * 0.08, speed * ch * 0.15))
+        cv = _dark_bg(fr, 0.22 + 0.78 * (1 - e))
+        strip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         step = 0.42 * curve                                 # kampas tarp langelių (rad)
         pitch = ch
         R = pitch / step if step > 1e-4 else None
         ry = 0.30 * curve * math.sin(math.pi * u)           # lengvas pasukimas – matyti erdvė
         base = math.floor(scroll)
         order = []
-        for k in range(base - 3, base + 5):
-            th = (k - scroll) * step
+        for j in range(base - 3, base + 5):
+            th = (j - scroll) * step
             if R is not None and abs(th) > 1.45:
                 continue
             if R is None:
-                c = np.array((0.0, (k - scroll) * pitch, 0.0))
+                c = np.array((0.0, (j - scroll) * pitch, 0.0))
             else:
                 c = np.array((0.0, R * math.sin(th), -R * (1 - math.cos(th))))
             order.append((c[2], th, c))
@@ -230,15 +294,23 @@ def _film(it, W, H, n, fps):
                 p = rot(np.array((px, py, 0.0)), rx=-th) + c
                 p = rot(p, ry=ry) * z
                 pts.append(persp(W / 2, H / 2, p, D))
-            dim = 1 - min(0.55, abs(th) * 0.45)
-            r_ = warp(cell, pts, W, H)
+            dim = 1 - min(0.6, abs(th) * 0.5)
+            r_ = warp(cell, pts, W, H, Image.BILINEAR)
             if r_:
                 im = r_[0]
                 if dim < 0.99:                                  # tolimi langeliai – tamsesni (gylis)
                     a = im.getchannel("A")
                     im = Image.alpha_composite(im, Image.new("RGBA", im.size, (0, 0, 0, int(255 * (1 - dim)))))
                     im.putalpha(a)
-                cv.alpha_composite(im, (r_[1], r_[2]))
+                strip.alpha_composite(im, (r_[1], r_[2]))
+        m = strip.getchannel("A")
+        # minkštas šešėlis už juostos (sumažinta kopija – pigu) ir šviesos atspindys plastike
+        sm = m.resize((max(8, W // 8), max(8, H // 8)), Image.BILINEAR).filter(ImageFilter.GaussianBlur(3))
+        sh = sm.resize((W, H), Image.BILINEAR).point(lambda v: int(v * 0.75 * e))
+        cv.paste((0, 0, 0, 255), (int(W * 0.03 * e), int(H * 0.02 * e)), sh)
+        cv.alpha_composite(strip)
+        hl = Image.eval(Image.composite(sheen, Image.new("L", (W, H), 0), m), lambda v: int(v * 0.16 * e))
+        cv.paste((255, 246, 232, 255), (0, 0), hl)
         return cv.convert("RGB")
     return draw
 
