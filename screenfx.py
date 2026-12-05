@@ -84,7 +84,10 @@ def _tv(it, W, H, n, fps):
         # vinjetė ir stiklo atspindys (įstrižas švelnus blyksnis viršuje kairėje + plona šviesos linija)
         vig = 1 - 0.32 * q * np.clip(r2 - 0.35, 0, None) ** 1.3
         refl = np.clip(1 - ((nx + ny * 0.8 + 0.95) / 0.42) ** 2, 0, None) * 0.15 * q
-        refl += np.exp(-((np.hypot(nx * 1.02 + 0.15, ny * 1.02 + 0.2) - 0.98) / 0.012) ** 2) * 0.10 * q
+        edge = (np.abs(nx) ** 6 + np.abs(ny) ** 6) ** (1 / 6)            # atstumas iki ekrano krašto (apvalūs kampai)
+        upper_left = np.clip(-(nx * 0.7 + ny) * 0.8 + 0.2, 0, 1)          # stiklo blizgesys – viršuje kairėje
+        refl += np.exp(-((edge - 0.95) / 0.018) ** 2) * upper_left * 0.22 * q
+        refl -= np.clip(edge - 0.9, 0, None) * 1.4 * q * 0.5              # stiklas prie rėmo „užlinksta“ – šešėlis
         bez = _bezel(W, H, mx, my, sw, sh, rad, q)
         cache[q] = (idx, vig[..., None], (refl * 255)[..., None], scr, bez)
         return cache[q]
