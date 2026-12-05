@@ -9,11 +9,13 @@ import pytest
 
 import engine
 import fxpack
+import officefx
 import screenfx
 import video_editor
 from conftest import ff, new_project, upload, wait_job
 
 W, H, FPS = 360, 640, 30
+CLIP_KINDS = [k for k in screenfx.KINDS if k != officefx.KIND]   # 📊 ilgas pokalbio efektas – test_officefx.py
 
 
 def frame(path, t, w=W, h=H):
@@ -31,7 +33,7 @@ def src():
 
 
 # ---------- piešimas ----------
-@pytest.mark.parametrize("kind", list(screenfx.KINDS))
+@pytest.mark.parametrize("kind", CLIP_KINDS)
 def test_effect_moves_and_returns_to_full_screen(tmp_path, src, kind):
     out = str(tmp_path / "o.mp4")
     screenfx.render(src, 1.0, {"kind": kind, "dur": 1.5}, out, W, H, FPS)
@@ -71,7 +73,7 @@ def test_late_effects_in_long_video_memory(tmp_path):
     long_ = str(tmp_path / "long.mp4")
     ff("-f", "lavfi", "-i", "testsrc2=s=540x960:r=30:d=90", "-c:v", "libx264", "-preset", "ultrafast",
        "-pix_fmt", "yuv420p", long_)
-    items = repr([{"kind": k, "t": 78.0 + i * 0.5, "dur": 4.0} for i, k in enumerate(screenfx.KINDS)])
+    items = repr([{"kind": k, "t": 78.0 + i * 0.5, "dur": 4.0} for i, k in enumerate(CLIP_KINDS)])
     code = ("import resource, sys; sys.path.insert(0, sys.argv[1]); import fxpack;"
             f"fxpack.apply_spins(sys.argv[2], {items}, sys.argv[3], 540, 960, 30, sys.argv[4]);"
             "hwm = [l for l in open('/proc/self/status') if l.startswith('VmHWM')][0].split()[1];"
@@ -102,7 +104,7 @@ def test_owner_previews_applies_and_exports_same_as_preview(client, make_user, t
     assert st["status"] == "done", st
     assert st["result"]["item"]["dur"] == 1.6
     assert client.get(f"/api/projects/{pid}/files/{st['result']['file']}", headers=h).status_code == 200
-    items = [{"id": f"s{i}", "kind": k, "t": 0.4 + i * 2.6, "dur": 1.8} for i, k in enumerate(screenfx.KINDS)]
+    items = [{"id": f"s{i}", "kind": k, "t": 0.4 + i * 2.6, "dur": 1.8} for i, k in enumerate(CLIP_KINDS)]
     client.put(f"/api/projects/{pid}/settings", json={"settings": {"fx_items": items}}, headers=h)
     st = wait_job(client, h, client.post(f"/api/projects/{pid}/render", json={"quick": True}, headers=h).json(), 400)
     assert st["status"] == "done", st
