@@ -140,3 +140,20 @@ def test_other_user_cannot_preview_or_change_effects(client, make_user, media):
     assert client.get(f"/api/projects/{pid}", headers=ha).json()["settings"]["fx_items"] == []
     bad = client.post(f"/api/projects/{pid}/fx_preview", json=dict(body, kind="../tvscreen"), headers=ha)
     assert bad.status_code == 400
+
+
+def test_film_strip_has_projector_sound_while_scrolling(tmp_path):
+    """🎞 Kino juosta: projektoriaus spragsėjimai visą slinkimo laiką – tankiausi, kai juosta greičiausia."""
+    ev = screenfx.sfx({"kind": "filmcurve"}, 10.0, 2.4)
+    clicks = [t for t, k in ev if k == "projector"]
+    assert len(clicks) >= 40
+    a, span, _ = screenfx.FILM_SCROLL
+    assert 10.0 + a * 2.4 <= clicks[0] and clicks[-1] <= 10.0 + (a + span) * 2.4     # tik kol juosta slenka
+    gaps = np.diff(clicks)
+    assert gaps[len(gaps) // 2] < gaps[0] / 2 and gaps[len(gaps) // 2] < gaps[-1] / 2  # greitėja ir lėtėja
+    wav = fxpack.sfx_wav(ev, str(tmp_path / "s.wav"))
+    import wave
+    with wave.open(wav) as w:
+        y = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float)
+    mid = y[int(11.2 * 44100):int(11.4 * 44100)]
+    assert 300 < np.abs(mid).mean() and np.abs(y).max() < 32767 * 0.5               # girdisi, bet tyliai

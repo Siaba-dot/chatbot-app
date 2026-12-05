@@ -882,6 +882,18 @@ def _snd_tap(rng, sr):
     return (np.sin(2 * np.pi * 520 * tt) * 0.5 + rng.normal(0, 0.2, n)) * np.exp(-tt / 0.015) * 0.3
 
 
+def _snd_projector(rng, sr):
+    """Vienas kino projektoriaus žingsnis: sausas mechanizmo spragtelėjimas + žemas variklio dūzgesys.
+    Tankiai kartojamas (pagal juostos greitį) susilieja į tikrą prasukamos juostos garsą."""
+    import numpy as np
+    n = int(0.07 * sr)
+    tt = np.arange(n) / sr
+    click = (np.sin(2 * np.pi * (2300 + rng.random() * 500) * tt) * 0.4 + rng.normal(0, 0.45, n)) * np.exp(-tt / 0.0035)
+    body = np.sin(2 * np.pi * 140 * tt) * np.exp(-tt / 0.02) * 0.6
+    hum = (np.sin(2 * np.pi * 62 * tt) + 0.5 * np.sin(2 * np.pi * 124 * tt)) * np.sin(np.pi * tt / tt[-1]) * 0.35
+    return (click * 0.11 + body * 0.05 + hum * 0.035) * (0.8 + 0.4 * rng.random())
+
+
 def _snd_rattle(rng, sr):
     """Žaliuzių plokštelių barškėjimas: greita serija tylių plastiko / metalo spragtelėjimų."""
     import numpy as np
@@ -907,7 +919,7 @@ def sfx_wav(events, out_path, sr=44100):
     for t0, kind in events:
         snd = {"clink": _snd_clink, "crack": _snd_crack, "shatter": _snd_shatter,
                "close": _snd_close, "whoosh": _snd_whoosh, "pop": _snd_pop, "tap": _snd_tap,
-               "rattle": _snd_rattle}[kind](rng, sr)
+               "rattle": _snd_rattle, "projector": _snd_projector}[kind](rng, sr)
         a = int(t0 * sr)
         y[a:a + len(snd)] += snd[: len(y) - a]
     pcm = (np.clip(y, -1, 1) * 32767).astype("<i2")

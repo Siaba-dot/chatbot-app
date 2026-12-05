@@ -172,6 +172,26 @@ def _film_cell(W, H):
     return cell, (side, gap // 2, W, H)
 
 
+FILM_SCROLL = (0.18, 0.64, 2)   # kino juosta slenka nuo efekto dalies 0.18, trunka 0.64 dalies, pervažiuoja 2 langelius
+FILM_CLICKS = 24                # projektoriaus spragtelėjimai vienam langeliui (4 kiekvienai perforacijai)
+
+
+def _film_scroll(u):
+    a, span, cells = FILM_SCROLL
+    return ease(min(1.0, max(0.0, (u - a) / span))) * cells
+
+
+def _film_clicks(t, d):
+    """Projektoriaus spragtelėjimų laikai: tiksliai tada, kai pro šalį praslenka perforacija (juostai greitėjant –
+    tankiau, lėtėjant – rečiau, sustojus – tyla)."""
+    a, span, cells = FILM_SCROLL
+    out = []
+    for i in range(1, cells * FILM_CLICKS):
+        x = math.acos(1 - 2 * i / (cells * FILM_CLICKS)) / math.pi      # atvirkštinė ease()
+        out.append((round(t + (a + span * x) * d, 4), "projector"))
+    return out
+
+
 def _film(it, W, H, n, fps):
     d = n / fps
     tmpl, (ox, oy, _, _) = _film_cell(W, H)
@@ -185,8 +205,7 @@ def _film(it, W, H, n, fps):
             return fr
         z = 1 + (scale_min - 1) * e                         # kamera atitolsta
         curve = e                                           # išlinkimas atsiranda kartu
-        mid = min(1.0, max(0.0, (u - 0.18) / 0.64))
-        scroll = ease(mid) * 2                              # pervažiuoja du langelius ir sustoja ties savo kadru
+        scroll = _film_scroll(u)                            # pervažiuoja du langelius ir sustoja ties savo kadru
         cell = tmpl.copy()
         cell.paste(fr, (ox, oy))
         cv = _dark_bg(fr, 0.30 + 0.7 * (1 - e))
@@ -337,7 +356,7 @@ def sfx(it, t, d):
     if k == "cardspin":
         return [(t + d * 0.1, "whoosh"), (t + d * 0.6, "whoosh")]
     if k == "filmcurve":
-        return [(t + d * 0.15, "whoosh"), (t + d * 0.3, "rattle")]
+        return [(t + d * 0.08, "whoosh")] + _film_clicks(t, d)       # prasukamos kino juostos garsas
     return []
 
 
