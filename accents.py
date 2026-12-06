@@ -21,6 +21,7 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+import aim
 import video_editor
 
 KINDS = {
@@ -37,6 +38,7 @@ LEN = {"word3d": 1.4, "arrow3d": 1.8, "ring3d": 1.8, "card3d": 2.2, "glass3d": 1
 CUT_AT = {"glass3d": 0.35, "flip3d": 0.12, "blocks3d": 0.1, "blinds3d": 0.5}   # perėjimo dalis, kai keičiasi kadras
 MASK_ZOOM_AT = 0.62  # peršviečiamas žodis: nuo čia „įlendama“ į raidę ir video atsiveria
 HIT_AT = {"arrow3d": 0.5, "ring3d": 0.15, "card3d": 0.12}      # kada elementas pasiekia / apgaubia detalę
+AI_LOOKS = 6                   # kiek kadrų daugiausia parodoma AI vienam pasiūlymui (kaina)
 DEFAULT_COLOR = "#E9A23B"
 FONT = os.path.join(video_editor.FONT_DIR, "Montserrat_900Black.ttf")
 FONT_TALL = os.path.join(video_editor.FONT_DIR, "Anton_400Regular.ttf")  # aukštos siauros raidės (peršviečiamas žodis)
@@ -265,9 +267,27 @@ def _word(it, W, H, frames, n, fps):
     return draw
 
 
+def _follow(it, W, H, frames, n, fps):
+    """Detalės vieta kiekviename kadre. Vieta nenurodyta (autopilotas, pridėta laiko juostoje) – daiktas randamas
+    pačiame kadre, o ne dedama į vidurį; toliau žiedas / rodyklė / kortelė juda kartu su daiktu."""
+    it = dict(it)
+    hit = round(HIT_AT[it["kind"]] * (n - 1))
+    if it.get("x") is None or it.get("y") is None:
+        img = Image.frombytes("RGB", (W, H), frames[hit])
+        box = aim.find(img, faces(img), None, Image.frombytes("RGB", (W, H), frames[min(n - 1, hit + round(0.3 * fps))]))
+        if box:
+            it["x"], it["y"] = box["x"], box["y"]
+            if it.get("size") is None:
+                it["size"] = aim.size_for(box, W, H)
+    x, y = float(it.get("x", 0.5)), float(it.get("y", 0.5))
+    path = aim.track(frames[:n], W, H, x, y, 0.22 * float(it.get("size") or 1.0), hit)
+    return it, np.array([(px * W, py * H) for px, py in path]), hit
+
+
 def _arrow(it, W, H, frames, n, fps):
+    it, path, hit = _follow(it, W, H, frames, n, fps)
     size = float(it.get("size") or 1.0)
-    T = np.array((float(it.get("x", 0.5)) * W, float(it.get("y", 0.5)) * H))
+    T = path[hit]
     side_from = it.get("dir") or ("right" if T[0] < W / 2 else "left")
     S = np.array((W * 1.25 if side_from == "right" else -W * 0.25, T[1] + H * 0.22))
     R = W * 0.06 * size
@@ -298,7 +318,7 @@ def _arrow(it, W, H, frames, n, fps):
             ang = math.atan2(P[1] - C[1], P[0] - C[0])
             poke = 0.18 * abs(math.sin((u - uh) * 13)) * math.exp(-(u - uh) * 4)
             tip = P - np.array((math.cos(ang), math.sin(ang))) * R * poke * 2
-        ctr = tip - np.array((math.cos(ang), math.sin(ang))) * L / 2
+        ctr = tip - np.array((math.cos(ang), math.sin(ang))) * L / 2 + path[min(n - 1, round(u * (n - 1)))] - T
         cv = fr.convert("RGBA")
         sprite3d(cv, face, side, mask, ctr[0], ctr[1], L, TH, rx=math.radians(30), ry=math.radians(8) * math.sin(u * 9),
                  rz=ang, depth=TH * 0.3, alpha=min(1.0, u / 0.08) * (1 - out), shadow=sh, D=H * 2.0)
@@ -307,8 +327,8 @@ def _arrow(it, W, H, frames, n, fps):
 
 
 def _ring(it, W, H, frames, n, fps):
+    it, path, _ = _follow(it, W, H, frames, n, fps)
     size = float(it.get("size") or 1.0)
-    X, Y = float(it.get("x", 0.5)) * W, float(it.get("y", 0.5)) * H
     R = W * 0.11 * size
     c = rgb(it.get("color"))
     light = light_dir(Image.frombytes("RGB", (W, H), frames[0]))
@@ -319,6 +339,7 @@ def _ring(it, W, H, frames, n, fps):
         out = ease((u - 0.85) / 0.15)
         if u <= 0 or out >= 1:
             return fr
+        X, Y = path[min(n - 1, round(u * (n - 1)))]   # žiedas juda kartu su daiktu
         cv = fr.convert("RGBA")
         lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(lay)
@@ -352,8 +373,9 @@ def _ring(it, W, H, frames, n, fps):
 
 
 def _card(it, W, H, frames, n, fps):
+    it, path, hit = _follow(it, W, H, frames, n, fps)
     size = float(it.get("size") or 1.0)
-    T = np.array((float(it.get("x", 0.5)) * W, float(it.get("y", 0.5)) * H))
+    T = path[hit]
     cw = W * 0.42 * size
     face, side, mask = card_sprite(it.get("text"), cw * 2, it.get("color"))
     ch = cw * face.height / face.width
@@ -375,9 +397,10 @@ def _card(it, W, H, frames, n, fps):
         al = min(1.0, u / 0.08) * (1 - out)
         d = ImageDraw.Draw(cv)
         ex = cx + (cw / 2 if side_to == "left" else -cw / 2)
-        d.line([(ex, cy), (T[0], T[1])], fill=c + (int(220 * al * min(1, a)),), width=max(2, int(W * 0.005)))
+        tx, ty = path[min(n - 1, round(u * (n - 1)))]   # linija ir taškas seka daiktą
+        d.line([(ex, cy), (tx, ty)], fill=c + (int(220 * al * min(1, a)),), width=max(2, int(W * 0.005)))
         rr = W * 0.012 * size
-        d.ellipse((T[0] - rr, T[1] - rr, T[0] + rr, T[1] + rr), fill=c + (int(255 * al),), outline=(255, 255, 255, int(220 * al)),
+        d.ellipse((tx - rr, ty - rr, tx + rr, ty + rr), fill=c + (int(255 * al),), outline=(255, 255, 255, int(220 * al)),
                   width=max(1, int(rr * 0.35)))
         ry = math.radians(90) * (1 - min(1.0, a)) * (-1 if side_to == "left" else 1) - math.radians(90) * out
         bob = math.sin(u * 7) * H * 0.004
@@ -820,40 +843,13 @@ def faces(img):
         return []
 
 
-def saliency_target(img, face_boxes, subs_y):
-    """Ryškiausia detalė (kraštai + spalvos kontrastas), ne ant veido, ne titrų juostoje, ne prie kraštų.
-    Grąžina (x, y, stiprumas) arba None."""
-    w, h = (36, 64) if img.height >= img.width else (64, 36)
-    a = np.asarray(img.convert("RGB").resize((w, h)), np.float32)
-    lum = a.mean(axis=2)
-    gy, gx = np.gradient(lum)
-    edges = np.hypot(gx, gy)
-    contrast = np.linalg.norm(a - a.reshape(-1, 3).mean(axis=0), axis=2)
-    sal = edges / (edges.max() + 1e-6) * 0.5 + contrast / (contrast.max() + 1e-6) * 0.5
-    sal = np.asarray(Image.fromarray((sal * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(2)), np.float32)
-    ys, xs = np.mgrid[0:h, 0:w]
-    yn, xn = (ys + 0.5) / h, (xs + 0.5) / w
-    mask = (xn > 0.08) & (xn < 0.92) & (yn > 0.1) & (yn < 0.9) & (np.abs(yn - subs_y) > 0.08)
-    for x0, y0, x1, y1 in face_boxes:
-        mx, my = (x1 - x0) * 0.35, (y1 - y0) * 0.45
-        mask &= ~((xn > x0 - mx) & (xn < x1 + mx) & (yn > y0 - my) & (yn < y1 + my * 2))
-    if not mask.any():
+def saliency_target(img, face_boxes, subs_y, after=None):
+    """Rodoma detalė (žr. aim.find): (x, y, stiprumas) arba None; dydis – saliency_target.extent."""
+    box = aim.find(img, face_boxes, subs_y, after)
+    if not box:
         return None
-    s = np.where(mask, sal, 0)
-    i = int(np.argmax(s))
-    peak, mean = float(s.flat[i]), float(sal[mask].mean()) + 1e-6
-    # visa ryški sritis aplink piką (ne tik jos kraštas): centras ir dydis
-    py, px = divmod(i, w)
-    win = np.zeros_like(mask)
-    win[max(0, py - h // 6):py + h // 6 + 1, max(0, px - w // 4):px + w // 4 + 1] = True
-    blob = win & (s >= peak * 0.55)
-    if blob.sum() >= 2:
-        cx, cy = float(xn[blob].mean()), float(yn[blob].mean())
-        ext = float(max(xn[blob].max() - xn[blob].min(), (yn[blob].max() - yn[blob].min()) * h / w))
-    else:
-        cx, cy, ext = float(xn.flat[i]), float(yn.flat[i]), 0.2
-    saliency_target.extent = ext
-    return cx, cy, peak / mean
+    saliency_target.extent = max(box["w"], box["h"] * img.height / img.width)
+    return box["x"], box["y"], box["score"]
 
 
 def motion_dir(a, b):
@@ -875,9 +871,9 @@ def _overlaps(box, faces_, pad=0.02):
     return any(not (x1 < f[0] - pad or x0 > f[2] + pad or y1 < f[1] - pad or y0 > f[3] + pad) for f in faces_)
 
 
-def suggest(prep, settings, project_id="", grab=None):
+def suggest(prep, settings, project_id="", grab=None, ai=None):
     """3D akcentų pasiūlymai pagal klipo turinį (kalbą, kadrus, kadrų pasikeitimus). Laikai – peržiūros (galutinio
-    video) sekundės. grab(t_montažo) -> PIL kadras."""
+    video) sekundės. grab(t_montažo) -> PIL kadras; ai(kadras, kas sakoma) -> rodomo daikto dėžutė | None (aim.ai_find)."""
     import hashlib
 
     import style
@@ -969,25 +965,37 @@ def suggest(prep, settings, project_id="", grab=None):
             f"pabrėžtas {'skaičius' if re.search(r'[0-9]', core) else 'žodis'} „{core}“ – iškyla, kai ištariamas")
     # ➡️ rodoma detalė – rodyklė / žiedas / kortelė pasiekia ją, kai ji parodoma
     moments = [(a, w) for w, a, b in words if DETAIL_RE.match(re.sub(r"[^\w]", "", w.lower()))]
-    moments += [(sp[0] + 0.5, None) for sp in clips_spans[1:] if sp]
+    if ai:  # naujas kadras be žodžio „štai…“ – tik kai AI patvirtina, kad jame rodomas daiktas
+        moments += [(sp[0] + 0.5, None) for sp in clips_spans[1:] if sp]
     det = 0
     order = VARIANTS["detail"][seed % 3:] + VARIANTS["detail"][:seed % 3]
+    asked = 0
     for m, w in sorted(moments):
         if det >= 2 or not grab or m > end - 1.0:
             continue
         img = frame(m)
         fb = faces(img)
-        tgt = saliency_target(img, fb, subs_y)
-        if not tgt or tgt[2] < 1.8:
-            continue
+        box = None
+        if ai and asked < AI_LOOKS:  # 🤖 AI mato kadrą ir girdi, kas sakoma – siūlom tik kai tikrai kažkas rodoma
+            asked += 1
+            try:
+                box = ai(img, " ".join(ww for ww, aa, _ in words if m - 1.0 <= aa <= m + 2.0))
+                if box is None:
+                    continue
+            except Exception:  # AI nepasiekiamas – ieškom be jo
+                box = None
+        if box is None:  # be AI: ryškiai išsiskiriantis daiktas tuo metu, kai sakoma „štai…“, „produktas…“
+            box = aim.find(img, fb, subs_y, frame(m + 0.3))
+            if not box or box["score"] < (2.0 if w else 4.8):
+                continue
         # po „štai…“ detalė rodoma per artimiausią sekundę – momentas gali pasislinkti iki 1 s
         pick = next(((k_, m + off) for off in (0.0, 0.4, 0.8, 1.0) for k_ in order[det % 3:] + order[:det % 3]
                      if m + off <= end - 1.0 and free(m + off - HIT_AT[k_] * LEN[k_], LEN[k_])), None)
         if pick is None:
             continue
         kind, m = pick
-        x, y = tgt[0], tgt[1]
-        size = round(min(1.8, max(0.7, getattr(saliency_target, "extent", 0.2) / 0.2)), 2)
+        x, y = box["x"], box["y"]
+        size = aim.size_for(box, img.width, img.height)
         side = "right" if x < 0.5 else "left"
         if fb and _overlaps((0.0, y - 0.1, 0.5, y + 0.1) if side == "left" else (0.5, y - 0.1, 1.0, y + 0.1), fb):
             side = "left" if side == "right" else "right"
