@@ -426,7 +426,7 @@ export default function Editor({ id, user }) {
     const fs = out0.final.formats || [{ fmt: s.format, file: "reels.mp4" }];
     const f = fs.find(x => x.fmt === fmt) || fs[0];
     const a = document.createElement("a");
-    a.href = fileUrl(`/projects/${id}/files/${f.file}`, "&download=1");
+    a.href = fileUrl(`/projects/${id}/files/${f.file}`, "&download=1&v=" + out0.final.at);
     document.body.appendChild(a); a.click(); a.remove();
     const cap = out0.final.caption;
     if (cap && navigator.clipboard) navigator.clipboard.writeText(cap.caption + "\n\n" + (cap.hashtags || []).join(" ")).catch(() => {});
@@ -441,7 +441,7 @@ export default function Editor({ id, user }) {
     const k = f.file + "@" + finalAt;
     setSharing(f.file);
     const fallback = () => {
-      window.location.href = fileUrl(`/projects/${id}/files/${f.file}`, "&download=1");
+      window.location.href = fileUrl(`/projects/${id}/files/${f.file}`, "&download=1&v=" + out0.final.at);
       setToast("Ši naršyklė neleidžia dalintis tiesiai – video atsisiunčiamas. Įkelkite jį programėlėje (aprašymas nukopijuotas).");
     };
     if (!navigator.share) { setSharing(""); fallback(); return; }
@@ -580,8 +580,8 @@ export default function Editor({ id, user }) {
                   <span className="hint">{{ "9:16": "Reels, TikTok, Shorts", "16:9": "YouTube", "4:5": "Instagram įrašas", "1:1": "Kvadratas" }[f.fmt]}</span>
                   {CAN_SHARE && <button className="btn small gold" onClick={() => shareVideo(f)} disabled={!!sharing}>
                     {sharing === f.file ? "Ruošiama…" : "📲 Dalintis"}</button>}
-                  <a className="btn small" href={fileUrl(`/projects/${id}/files/${f.file}`, "&download=1")}>⬇ Video</a>
-                  {f.cover && <a className="btn small ghost" href={fileUrl(`/projects/${id}/files/${f.cover}`, "&download=1")}>⬇ Viršelis</a>}
+                  <a className="btn small" href={fileUrl(`/projects/${id}/files/${f.file}`, "&download=1&v=" + out0.final.at)}>⬇ Video</a>
+                  {f.cover && <a className="btn small ghost" href={fileUrl(`/projects/${id}/files/${f.cover}`, "&download=1&v=" + out0.final.at)}>⬇ Viršelis</a>}
                 </div>
               ))}
             </div>
