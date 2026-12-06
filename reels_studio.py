@@ -20,6 +20,7 @@ import time
 
 import animations
 import fxpack
+import splitbg
 import video_editor
 from PIL import Image as PILImage
 from video_editor import FONT_DIR, FONT_NAME, TRAINING_FONT, _ass_escape, _ass_time, _filter_path
@@ -1126,7 +1127,7 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
            subs_words=None, subs_look="modern", subs_ypos=0.72, hook_ypos=0.2, subs_size=1.0, text_size=1.0,
            music_blocks=None, voiceover=None, clip_gain=1.0, moment_at=None, moment_len=MOMENT_LEN, punch=False,
            logo=None, end_card=None, bubbles=None, anims=None, subs_burn=False, subs_highlight="0AD6FF",
-           status=None):
+           status=None, split_bg=None):
     """Reels apdaila ant sumontuoto video. Grąžina {"duration", "width", "height"}.
     voiceover – įgarsinimas (balso failas, galima ir video): skamba visu garsumu (sustiprintas, išvalytas),
     nuo pradžios, tuo pačiu tempu kaip vaizdas (speed); clip_gain – video klipų garso garsumas (0 – išjungtas); muzika patyli po balsu.
@@ -1168,6 +1169,11 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
 
     tmp = tempfile.mkdtemp()
     try:
+        if split_bg:  # 🪟 fonas viršuje – po juo visi efektai, titrai ir kiti sluoksniai (virš abiejų vaizdų)
+            if status:
+                status("Dedu foną viršuje…")
+            path = splitbg.compose(path, split_bg["path"], split_bg, os.path.join(tmp, "split.mp4"), W, H, fps, tmp,
+                                   quick=preview)
         ass = os.path.join(tmp, "reels.ass")
         with open(ass, "w", encoding="utf-8") as f:
             f.write(build_overlay_ass(W, H, duration, hook, hook_duration, cta, cta_duration, handle, accent,

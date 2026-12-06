@@ -38,6 +38,7 @@ import engine  # noqa: E402
 import logos  # noqa: E402
 import reels_studio  # noqa: E402
 import video_editor  # noqa: E402
+from api import split_routes  # noqa: E402
 
 DATA = accounts.DATA_DIR
 PROJECTS = os.path.join(DATA, "projects")
@@ -2485,7 +2486,7 @@ def _zip_formats(user, pid):
 def download(pid: str, name: str, download: bool = False, user=Depends(current_user)):
     if name == "visi_formatai.zip":
         return _zip_formats(user, pid)
-    if not re.fullmatch(r"(preview\.mp4|fxprev_\w+\.mp4|reels(_\d+x\d+)?\.mp4|cover(_\d+x\d+)?\.jpg)", name):
+    if not re.fullmatch(r"(preview\.mp4|fxprev_\w+\.mp4|reels(_\d+x\d+)?\.mp4|cover(_\d+x\d+)?\.jpg|topbg_[a-f0-9]{12}\.(jpg|mp4))", name):
         raise HTTPException(404, "Failas nerastas")
     path = os.path.join(_pdir(user, pid), name)
     if not os.path.exists(path):
@@ -3393,3 +3394,6 @@ def mute_clip(pid: str, cid: str, body: MuteBody, user=Depends(current_user)):
     proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     _save(user, proj)
     return _public(proj)
+
+
+split_routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD)  # 🪟 „Fonas viršuje“
