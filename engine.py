@@ -26,6 +26,7 @@ import logos
 import reels_studio
 import officefx
 import screenfx
+import splitbg
 import video_editor
 from automontage import JCUT
 import accents
@@ -76,7 +77,8 @@ DEFAULTS = {
     "category": "Prabanga",
     "all_formats": True,       # kuriant galutinį video – kartu dar 2 formatai (9:16, 16:9, 4:5)
     # 🎙 AI įgarsinimas (OpenAI balsas): tekstas skaitomas vietoj / šalia jūsų balso
-    "voiceover": {"on": False, "text": "", "voice": "g:Kore"},  # numatytas – natūralus lietuviškas Google balsas
+    "voiceover": {"on": False, "text": "", "voice": "g:Kore"},
+    "split_bg": dict(splitbg.DEFAULTS),  # 🪟 „Fonas viršuje“: viršuje – sava nuotrauka / video, apačioje – reelsas  # numatytas – natūralus lietuviškas Google balsas
     "clip_gain": 20,           # originalaus garso garsumas, kai yra įgarsinimas (%)
 }
 
@@ -102,6 +104,7 @@ def settings_with_defaults(settings):
     s.update({k: v for k, v in (settings or {}).items() if k in DEFAULTS and v is not None})
     s["anims"] = dict(DEFAULTS["anims"], **(settings or {}).get("anims", {}) or {})
     s["voiceover"] = dict(DEFAULTS["voiceover"], **(settings or {}).get("voiceover", {}) or {})
+    s["split_bg"] = splitbg.clean((settings or {}).get("split_bg"))
     if s["voiceover"]["voice"] not in VOICES and s["voiceover"]["voice"] not in GEMINI_VOICES:
         s["voiceover"]["voice"] = "coral"
     s["voiceover"]["text"] = str(s["voiceover"]["text"])[:4000]
@@ -1258,7 +1261,8 @@ def build(prep, settings, out_path, workdir, client=None, words=None, quick=Fals
             text_size=s["text_size"] / 100, punch=s["key_words"] and s["punch"], logo=logo, end_card=end_card,
             bubbles=bubble_list, anims=anims, subs_burn=late_subs, subs_highlight=highlight, voiceover=vo, clip_gain=s["clip_gain"] / 100 if vo else 1.0,
             moment_at=(s["moment_at"] if s["moment_at"] is not None else 3.0)
-            if "Gintaro akimirka" in s["effects"] else None, status=status)
+            if "Gintaro akimirka" in s["effects"] else None, status=status,
+            split_bg=splitbg.resolve(s["split_bg"], workdir, prep.get("format", s["format"])))
         prog(1.0)
         fin["plan"] = used_plan
         return fin

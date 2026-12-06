@@ -13,6 +13,7 @@ import AiGraphics from "./AiGraphics.jsx";
 import Director from "./Director.jsx";
 import FxTimeline from "./FxTimeline.jsx";
 import Accents3D from "./Accents3D.jsx";
+import { SplitLayoutCard, SplitLayoutEditor } from "./SplitLayout.jsx";
 
 const TABS = [
   ["media", "🎬 Medžiaga"], ["style", "🎨 Stilius"], ["subs", "💬 Titrai"], ["texts", "✍️ Tekstai"],
@@ -153,6 +154,8 @@ export default function Editor({ id, user }) {
     setShow("live");
   }
   const setAnim = (k, v) => set({ anims: { ...s.anims, [k]: v } });
+  // 🪟 „Fonas viršuje“: keičiant išdėstymą peržiūros lange rodomi sluoksniai (ne stiliaus kadras)
+  const setLayout = patch => { set(patch); if (patch.split_bg && patch.split_bg.on) setShow("layout"); };
 
   async function rename(title) {
     if (!title.trim() || title === proj.title) return;
@@ -487,6 +490,9 @@ export default function Editor({ id, user }) {
                   <button className="btn small" style={{ marginTop: 10 }} onClick={stopJob}>■ Sustabdyti</button>
                 </div>
               </div>
+            ) : show === "layout" && s.split_bg && s.split_bg.on ? (
+              <SplitLayoutEditor id={id} s={s} set={setLayout} clip={proj.clips[0]}
+                                 onDone={() => setShow(out.preview ? "preview" : "live")} />
             ) : show === "final" && out.final ? (
               <video key={"f" + out.final.at} src={fileUrl(`/projects/${id}/files/reels.mp4`, stamp(out.final))}
                      controls playsInline poster={out.final.cover ? fileUrl(`/projects/${id}/files/cover.jpg`, stamp(out.final)) : undefined} />
@@ -522,6 +528,7 @@ export default function Editor({ id, user }) {
           {out.preview && <button className={"chip" + (show === "preview" ? " on" : "")} onClick={() => setShow("preview")}>Peržiūra</button>}
           {out.final && <button className={"chip" + (show === "final" ? " on" : "")} onClick={() => setShow("final")}>Galutinis</button>}
           {(out.preview || out.final) && <button className={"chip" + (show === "live" ? " on" : "")} onClick={() => setShow("live")}>Stilius</button>}
+          {s.split_bg && s.split_bg.on && <button className={"chip" + (show === "layout" ? " on" : "")} onClick={() => setShow("layout")}>✋ Išdėstymas</button>}
         </div>
         {!hasClips && <div className="hint" style={{ textAlign: "center", maxWidth: 300 }}>Kol neįkėlėte video, stilius rodomas ant pavyzdinio kadro.</div>}
       </div>
@@ -736,6 +743,9 @@ export default function Editor({ id, user }) {
 
         {tab === "style" && (
           <>
+            <SplitLayoutCard id={id} s={s} set={setLayout} setError={setError}
+              onProject={p => { setProj(p); setS(p.settings); if (p.settings.split_bg.on) setShow("layout"); }}
+              onEdit={() => { setShow("layout"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
             <div className="section">
               <h3>Šablonas</h3>
               <div className="hint">Šrifto, spalvų ir filtro derinys vienu paspaudimu.</div>
@@ -889,8 +899,10 @@ export default function Editor({ id, user }) {
               <Switch on={s.anims.outro} onChange={v => setAnim("outro", v)} title="🙏 Pabaiga" desc="Padėka ir paskyra po video." />
             </div>
             <div className="section">
-              <h3>🧊 3D efektai</h3>
-              <div className="hint">Vaizdas virsta telefonu, kompiuteriu ar paveikslu, kuris sukasi erdvėje. Titrai lieka viršuje.</div>
+              <h3>🧊 Automatiniai 3D efektai</h3>
+              <div className="hint">Vaizdas virsta telefonu, kompiuteriu ar paveikslu, kuris sukasi erdvėje. Titrai lieka viršuje.
+                Efektai su judančiais pavyzdžiais (išgaubtas ekranas, stiklas, kino juosta, kortelė, „Iš ataskaitos į Excel ir Word“)
+                – aukščiau, skiltyje „🎯 Efektai ir akcentai laiko juostoje“.</div>
               <div className="chips">
                 {Object.entries(opts.gfx).filter(([k]) => FX3D.includes(k)).map(([k, label]) => (
                   <button key={k} type="button" className={"chip" + (s.gfx_kinds.includes(k) ? " on" : "")}
