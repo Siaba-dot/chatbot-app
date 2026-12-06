@@ -38,7 +38,7 @@ import engine  # noqa: E402
 import logos  # noqa: E402
 import reels_studio  # noqa: E402
 import video_editor  # noqa: E402
-from api import split_routes  # noqa: E402
+from api import split_routes, voice_routes  # noqa: E402
 
 DATA = accounts.DATA_DIR
 PROJECTS = os.path.join(DATA, "projects")
@@ -3326,65 +3326,6 @@ def accents_suggest(pid: str, user=Depends(current_user)):
 
 
 
-# ---------- 🎙 savo balso įrašas kaip įgarsinimas ----------
-@app.post("/api/projects/{pid}/voiceover_upload")
-def voiceover_upload(pid: str, file: UploadFile = File(...), script: str = Form(""), user=Depends(current_user)):
-    """Nufilmuotas (pvz. su sufleriu) ar įkeltas įrašas naudojamas kaip įgarsinimas – paimamas tik jo garsas.
-    Video montažui jis nepridedamas. Titrai – iš įrašo (AI) arba iš suflerio teksto."""
-    proj = _load(user, pid)
-    d = _pdir(user, pid)
-    ext = os.path.splitext(file.filename or "")[1].lower()[:6] or ".webm"
-    tmp = os.path.join(d, f"vo_upload_{uuid.uuid4().hex[:8]}{ext}")
-    size = 0
-    with open(tmp, "wb") as f:
-        while chunk := file.file.read(1 << 20):
-            size += len(chunk)
-            if size > MAX_UPLOAD:
-                f.close()
-                os.unlink(tmp)
-                raise HTTPException(413, "Failas per didelis")
-            f.write(chunk)
-    name = "own_" + uuid.uuid4().hex[:12] + ".mp3"
-    out = os.path.join(d, name)
-    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmp, "-vn", "-ac", "1", "-ar", "44100",
-                        "-af", "highpass=f=70", "-c:a", "libmp3lame", "-b:a", "160k", out], capture_output=True)
-    os.unlink(tmp)
-    if r.returncode != 0 or not os.path.exists(out) or video_editor.media_duration(out) < 0.5:
-        if os.path.exists(out):
-            os.unlink(out)
-        raise HTTPException(400, "Įraše nėra garso – patikrinkite mikrofoną ir bandykite dar kartą")
-    vo = dict(proj["settings"].get("voiceover") or {})
-    old = vo.get("own")
-    if old and re.fullmatch(r"own_[a-f0-9]{12}\.mp3", str(old)) and os.path.exists(os.path.join(d, old)):
-        os.unlink(os.path.join(d, old))
-    vo.update(on=True, own=name, own_length=round(video_editor.media_duration(out), 1))
-    if script.strip():
-        vo["text"] = script.strip()[:4000]
-    proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], voiceover=vo))
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
-    return _public(proj)
-
-
-@app.delete("/api/projects/{pid}/voiceover_upload")
-def voiceover_upload_remove(pid: str, user=Depends(current_user)):
-    """Nebenaudoti savo įrašo kaip įgarsinimo (failas ištrinamas)."""
-    proj = _load(user, pid)
-    vo = dict(proj["settings"].get("voiceover") or {})
-    old = vo.pop("own", None)
-    vo.pop("own_length", None)
-    if old and re.fullmatch(r"own_[a-f0-9]{12}\.mp3", str(old)):
-        p = os.path.join(_pdir(user, pid), old)
-        if os.path.exists(p):
-            os.unlink(p)
-    vo["on"] = False
-    proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], voiceover=vo))
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
-    return _public(proj)
-
-
-
 # ---------- 🔇 kadro nutildymas ----------
 class MuteBody(BaseModel):
     muted: bool = True
@@ -3401,4 +3342,5 @@ def mute_clip(pid: str, cid: str, body: MuteBody, user=Depends(current_user)):
     return _public(proj)
 
 
-split_routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD)  # 🪟 „Fonas viršuje“
+for _routes in (voice_routes, split_routes):  # 🎙 savo įrašas kaip įgarsinimas, 🪟 „Fonas viršuje“
+    _routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD)

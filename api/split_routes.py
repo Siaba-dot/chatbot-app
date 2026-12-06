@@ -15,6 +15,7 @@ from PIL import Image, ImageOps
 import engine
 import splitbg
 import video_editor
+from api.uploads import save_upload
 
 MAX_BG_SECONDS = 120            # ilgesnis foninis video nukerpamas (jis vis tiek kartojamas)
 MAX_SIDE = 1920
@@ -64,14 +65,7 @@ def register(app, current_user, load, pdir, save, public, max_upload):
             _busy.add(user["username"])
         tmp = os.path.join(d, f"upl_{uuid.uuid4().hex[:12]}")
         try:
-            size = 0
-            with open(tmp, "wb") as f:
-                while chunk := file.file.read(1 << 20):
-                    size += len(chunk)
-                    if size > max_upload:
-                        raise HTTPException(413, "Failas per didelis")
-                    f.write(chunk)
-            name, kind = _store(tmp, d)
+            name, kind = _store(save_upload(file, tmp, max_upload), d)
         finally:
             if os.path.exists(tmp):
                 os.unlink(tmp)

@@ -133,7 +133,8 @@ def test_owner_split_layout_two_clips_preview_equals_export(client, make_user, m
     assert sb["on"] and sb["kind"] == "image" and sb["file"].startswith("topbg_")
     assert client.get(f"/api/projects/{pid}/files/{sb['file']}", headers=h).status_code == 200
     r = client.put(f"/api/projects/{pid}/settings", json={"settings": {
-        "all_formats": False, "effects": [], "subtitle_text": "Labas. Čia mano fonas viršuje ir du klipai.",
+        # be viso kadro judesio efektų (lėtas priartėjimas, žodžių „įšokimai“) – tikrinamas tik pats fonas
+        "all_formats": False, "effects": [], "punch": False, "subtitle_text": "Labas. Čia mano fonas viršuje ir du klipai.",
         "split_bg": dict(sb, split=0.45, feather=0.14, shadow=0.7, bot_y=0.4)}}, headers=h)
     assert r.json()["settings"]["split_bg"]["split"] == 0.45                     # išsaugota projekte
     st = wait_job(client, h, client.post(f"/api/projects/{pid}/render", json={"quick": True}, headers=h).json(), 400)
