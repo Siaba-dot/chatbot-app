@@ -517,7 +517,7 @@ def auto_plan(words, allowed, busy=(), limit=4, gap=4.0, fill=False):
                 cand = {"chat": {"title": sent, "text": nxt}, "review": {"text": sent, "title": "Klientė"},
                         "notif": {"title": "Naujiena!", "text": sent},
                         "word3d": {"text": longest}, "maskword": {"text": longest}, "card3d": {"text": longest},
-                        "arrow3d": {"x": 0.62, "y": 0.42}, "ring3d": {"x": 0.5, "y": 0.42}}.get(k, {})
+                        }.get(k, {})  # žiedo / rodyklės vietos nėra – daiktas randamas pačiame kadre (accents._follow)
                 if k in ("chart", "counter"):  # be skaičių tekste – nėra ką rodyti (neprigalvojam)
                     break
                 plan.append(dict(cand, kind=k, t=round(a, 2)))

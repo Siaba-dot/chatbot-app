@@ -3274,6 +3274,7 @@ def fx_preview(pid: str, body: FxPreviewBody, user=Depends(current_user)):
 def _run_accent_suggest(jid, user, pid, kind, quick, words):
     try:
         import accents
+        import aim
         from PIL import Image as _Image
         proj = _load(user, pid)
         prep = _load_prep(user, proj)
@@ -3307,7 +3308,9 @@ def _run_accent_suggest(jid, user, pid, kind, quick, words):
                 return _Image.new("RGB", (w_, h_))
             return _Image.frombytes("RGB", (w_, h_), raw[: w_ * h_ * 3])
         _job_update(jid, message="Žiūriu kadrus, veidus ir kalbą…", progress=0.2)
-        sugs = accents.suggest(prep, proj["settings"], pid, grab)
+        ai = openai_client(user)  # 🎯 AI mato kadrą ir girdi kalbą – žiedas / rodyklė tik ten, kur tikrai rodomas daiktas
+        sugs = accents.suggest(prep, proj["settings"], pid, grab,
+                               (lambda img, said: aim.ai_find(ai, img, said)) if ai else None)
         _job_update(jid, status="done", progress=1.0, message="Paruošta", result={"suggestions": sugs})
     except Exception as e:
         traceback.print_exc()
@@ -3319,6 +3322,9 @@ def accents_suggest(pid: str, user=Depends(current_user)):
     jid = uuid.uuid4().hex[:12]
     _load(user, pid)
     with _jobs_lock:
+        if any(j["user"] == user["username"] and j["kind"] == "accents" and j["status"] in ("queued", "running")
+               for j in _jobs.values()):
+            raise HTTPException(429, "Palaukite – ankstesni pasiūlymai dar ruošiami.")
         _jobs[jid] = {"id": jid, "user": user["username"], "project": pid, "kind": "accents", "status": "running",
                       "progress": 0.0, "message": "Ieškau vietų 3D akcentams…", "created": time.time(), "result": None}
     _pool.submit(_run_accent_suggest, jid, user, pid, "accents", False, None)
