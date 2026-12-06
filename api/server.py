@@ -2484,7 +2484,8 @@ def _zip_formats(user, pid):
         cap = fin.get("caption") or {}
         if cap.get("caption"):
             z.writestr(f"{fname}_aprasymas.txt", cap["caption"] + "\n\n" + " ".join(cap.get("hashtags") or []))
-    return FileResponse(zpath, filename=f"{fname}_visi_formatai.zip", media_type="application/zip")
+    return FileResponse(zpath, filename=f"{fname}_visi_formatai.zip", media_type="application/zip",
+                        headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/projects/{pid}/files/{name}")
@@ -2502,7 +2503,8 @@ def download(pid: str, name: str, download: bool = False, user=Depends(current_u
     tag = "_" + m.group(1) if m else ""
     kind = "_virselis" if name.startswith("cover") else ""
     return FileResponse(path, filename=f"{fname}{tag}{kind}{os.path.splitext(name)[1]}" if download else None,
-                        media_type="image/jpeg" if name.endswith(".jpg") else "video/mp4")
+                        media_type="image/jpeg" if name.endswith(".jpg") else "video/mp4",
+                        headers={"Cache-Control": "no-cache"})  # naujas montažas tuo pačiu vardu – naršyklė turi pasitikrinti
 
 
 @app.get("/api/projects/{pid}/clips/{cid}/thumb")
