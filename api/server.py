@@ -38,7 +38,7 @@ import engine  # noqa: E402
 import logos  # noqa: E402
 import reels_studio  # noqa: E402
 import video_editor  # noqa: E402
-from api import split_routes, voice_routes  # noqa: E402
+from api import analysis_routes, split_routes, voice_routes  # noqa: E402
 
 DATA = accounts.DATA_DIR
 PROJECTS = os.path.join(DATA, "projects")
@@ -3348,5 +3348,5 @@ def mute_clip(pid: str, cid: str, body: MuteBody, user=Depends(current_user)):
     return _public(proj)
 
 
-for _routes in (voice_routes, split_routes):  # 🎙 savo įrašas kaip įgarsinimas, 🪟 „Fonas viršuje“
-    _routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD)
+for _routes in (voice_routes, split_routes, analysis_routes):  # 🎙 įgarsinimas, 🪟 „Fonas viršuje“, 📊 statistika
+    _routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD, ai=lambda u: openai_client(u))

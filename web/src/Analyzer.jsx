@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api, upload, waitJob } from "./api.js";
+import AnalysisStats from "./AnalysisStats.jsx";
 
 // 🔍 Populiaraus video analizė: kas jame veikia (kabliukai, struktūra, grafika, CTA) ir naujas scenarijus jūsų tema.
 // Naršyklė tik įkelia failą ir rodo rezultatą – analizę, limitus ir teises sprendžia serveris.
@@ -10,7 +11,7 @@ function Section({ title, children }) {
   return <div style={{ marginTop: 14 }}><h4 style={{ margin: "0 0 6px" }}>{title}</h4>{children}</div>;
 }
 
-function Result({ a, onPrompter, onVoice, onDelete }) {
+function Result({ id, a, setError, onChange, onPrompter, onVoice, onDelete }) {
   const [showText, setShowText] = useState(false);
   const ns = a.new_script || {};
   return (
@@ -22,10 +23,13 @@ function Result({ a, onPrompter, onVoice, onDelete }) {
       </div>
       {a.summary && <p style={{ margin: "6px 0 0" }}>{a.summary}</p>}
 
-      <Section title={`⏱ Pirmosios 3 sekundės · ${a.first3.score}/10`}>
+      <Section title={`⏱ Pirmosios 3 sekundės · Kabliuko stiprumas (AI prognozė): ${a.first3.score}/10`}>
         <div>{a.first3.what}</div>
         <div className="hint" style={{ marginTop: 4 }}>Kodėl sustabdo: {a.first3.why}</div>
+        <div className="hint" style={{ marginTop: 4 }}>Tai AI spėjimas iš vaizdo ir kalbos, ne tikri rezultatai – juos parodo statistika žemiau.</div>
       </Section>
+
+      <AnalysisStats id={id} a={a} setError={setError} onChange={onChange} />
 
       <Section title="🪝 Kabliukai">
         <ul className="plain-list">
@@ -157,7 +161,8 @@ export default function Analyzer({ id, user, setJob, setError, setToast, onPromp
               <input ref={file} type="file" accept="video/*" hidden onChange={e => { run(e.target.files[0]); e.target.value = ""; }} />
             </>
           )}
-          {list.map(a => <Result key={a.id} a={a} onPrompter={onPrompter} onVoice={onVoice} onDelete={() => remove(a.id)} />)}
+          {list.map(a => <Result key={a.id} id={id} a={a} setError={setError} onPrompter={onPrompter} onVoice={onVoice}
+            onChange={n => setList(l => l.map(x => (x.id === n.id ? n : x)))} onDelete={() => remove(a.id)} />)}
         </>
       )}
     </div>

@@ -30,7 +30,7 @@ export async function api(path, { method = "GET", body } = {}) {
 }
 
 // Failo įkėlimas su eiga (XHR – fetch neturi įkėlimo eigos)
-export function upload(path, file, { recorded = false, onProgress, fields = {} } = {}) {
+export function upload(path, file, { recorded = false, onProgress, fields = {}, files = [] } = {}) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api" + path);
@@ -45,6 +45,7 @@ export function upload(path, file, { recorded = false, onProgress, fields = {} }
     xhr.onerror = () => reject(new ApiError(0, "Nutrūko ryšys"));
     const fd = new FormData();
     if (file) fd.append("file", file, file.name || (recorded ? "irasas.webm" : "failas"));
+    files.forEach(f => fd.append("files", f, f.name || "nuotrauka"));
     fd.append("recorded", recorded ? "true" : "false");
     Object.entries(fields).forEach(([k, v]) => fd.append(k, String(v)));
     xhr.send(fd);

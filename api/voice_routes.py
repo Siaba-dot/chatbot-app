@@ -16,7 +16,7 @@ from api.uploads import save_upload
 OWN_RE = r"own_[a-f0-9]{12}\.mp3"
 
 
-def register(app, current_user, load, pdir, save, public, max_upload):
+def register(app, current_user, load, pdir, save, public, max_upload, **_):
     def reset(user, proj, vo):
         proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], voiceover=vo))
         proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
