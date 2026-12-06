@@ -8,6 +8,7 @@ Iš įkelto failo (be nuorodų į socialinius tinklus):
 Naujas scenarijus perima tik STRUKTŪRĄ – svetimo teksto nekopijuoja (tai įrašyta į AI nurodymus).
 """
 import base64
+import io
 import json
 import re
 import subprocess
@@ -165,3 +166,120 @@ def analyze(client, path, topic="", language="Lithuanian", progress=None):
     result["cuts"] = cuts
     result["duration"] = round(duration, 1)
     return result
+
+
+# ======================= 📊 tikri rezultatai iš statistikos ekrano nuotraukų =======================
+# Pats video failas peržiūrų, žiūrėjimo laiko ar sekėjų neturi – juos ištraukiame iš „Insights“ / „Analytics“ nuotraukų.
+STATS_MAX_IMAGES = 4
+STATS_SIDE = 1600              # skaičiai turi būti įskaitomi
+COUNTS = ("views", "reach", "followers", "likes", "comments", "shares", "saves", "follows")
+STATS_SYSTEM = (
+    "You read analytics screenshots of ONE short video (Instagram Insights, TikTok Analytics, YouTube Studio, "
+    "Facebook) and explain the real results using the video's analysis. Copy only numbers that are clearly "
+    "visible – never guess; use null when a value is not shown. Convert 12,3 tūkst. / 12.3K -> 12300, 1,2 mln. / "
+    "1.2M -> 1200000. followers = the account's follower count; follows = new follows from this video; "
+    "avg_watch_s = average watch time in seconds; full_watch_pct = % who watched to the end; retention = points of "
+    "the audience retention curve (seconds, % still watching) if a curve is visible. Then, using the transcript and "
+    "structure, say what happens in the video where viewers leave and what worked. Write texts in {language}, with "
+    "perfect grammar and diacritics. Reply only JSON:\n"
+    "{{\"platform\": \"Instagram|TikTok|YouTube|Facebook|kita\", \"views\": n, \"reach\": n, \"followers\": n, "
+    "\"likes\": n, \"comments\": n, \"shares\": n, \"saves\": n, \"follows\": n, \"avg_watch_s\": n, "
+    "\"full_watch_pct\": n, \"retention\": [{{\"at\": s, \"pct\": n}}],\n"
+    " \"drops\": [{{\"at\": s, \"what\": \"what happens in the video then\", \"why\": \"why viewers leave\"}}],\n"
+    " \"verdict\": \"2-3 sentences: how the video really performed and why\",\n"
+    " \"lessons\": [\"2-5 concrete lessons for the user's next video\"]}}"
+)
+
+
+def _count(x):
+    """Skaičius iš AI atsakymo („12,3 tūkst.“, „1.2M“, 4500) -> sveikas skaičius arba None."""
+    if x is None or isinstance(x, bool):
+        return None
+    if isinstance(x, (int, float)):
+        return int(x) if 0 <= x < 1e12 else None
+    m = re.fullmatch(r"\s*([\d\s.,]+)\s*(k|tūkst\.?|tuks\.?|m|mln\.?)?\s*", str(x).lower())
+    if not m:
+        return None
+    num, unit = m.group(1).replace(" ", ""), m.group(2) or ""
+    if unit:
+        num = num.replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}([.,]\d{3})+", num):
+        num = re.sub(r"[.,]", "", num)             # 12.300 / 12,300 – tūkstančių skirtukai
+    else:
+        num = num.replace(",", ".")
+    try:
+        v = float(num) * (1000 if unit[:1] in ("k", "t") else 1_000_000 if unit[:1] == "m" else 1)
+    except ValueError:
+        return None
+    return int(round(v)) if 0 <= v < 1e12 else None
+
+
+def _pct(x):
+    try:
+        v = float(str(x).replace("%", "").replace(",", ".")) if x is not None and not isinstance(x, bool) else None
+    except ValueError:
+        return None
+    return round(v, 1) if v is not None and 0 <= v <= 100 else None
+
+
+def clean_stats(j, duration):
+    """AI atsakymas -> skaičiai (be spėjimų) + iš jų paskaičiuoti rodikliai (skaičiuoja serveris, ne AI)."""
+    out = {k: _count(j.get(k)) for k in COUNTS}
+    out["platform"] = _txt(j.get("platform"), 20)
+    w = j.get("avg_watch_s")
+    try:
+        out["avg_watch_s"] = round(float(str(w).replace(",", ".").rstrip("s ")), 1) if w is not None else None
+    except ValueError:
+        out["avg_watch_s"] = None
+    out["full_watch_pct"] = _pct(j.get("full_watch_pct"))
+    pts = [{"at": _num(p.get("at")), "pct": _pct(p.get("pct"))} for p in (j.get("retention") or []) if isinstance(p, dict)]
+    out["retention"] = sorted([p for p in pts if p["pct"] is not None and 0 <= p["at"] <= duration + 1],
+                              key=lambda p: p["at"])[:60]
+    out["drops"] = [{"at": _num(d.get("at")), "what": _txt(d.get("what"), 300), "why": _txt(d.get("why"), 300)}
+                    for d in (j.get("drops") or []) if isinstance(d, dict)][:6]
+    out["verdict"] = _txt(j.get("verdict"), 800)
+    out["lessons"] = [_txt(x, 300) for x in (j.get("lessons") or []) if isinstance(x, str)][:6]
+    v, f = out["views"], out["followers"]
+    acts = [out[k] for k in ("likes", "comments", "shares", "saves") if out[k] is not None]
+    out["engagement_pct"] = round(100 * sum(acts) / v, 1) if v and acts else None
+    out["views_per_follower"] = round(v / f, 1) if v and f else None
+    out["watch_pct"] = (round(min(100.0, 100 * out["avg_watch_s"] / duration), 0)
+                        if out["avg_watch_s"] and duration else None)
+    return out
+
+
+def stats_image(data):
+    """Įkelta nuotrauka -> JPEG (base64) AI; ne nuotrauka – ValueError. Nuotraukos nesaugomos."""
+    from PIL import Image, ImageOps
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            im.thumbnail((STATS_SIDE, STATS_SIDE))
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=88)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        raise ValueError("Įkelkite statistikos ekrano nuotrauką (PNG ar JPG)")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def read_stats(client, images, analysis, language="Lithuanian"):
+    """Statistikos nuotraukos (base64 JPEG) + video analizė -> tikri rezultatai ir kur žiūrovai nustojo žiūrėti."""
+    duration = float(analysis.get("duration") or 0)
+    content = [{"type": "text", "text": json.dumps({
+        "duration_s": duration,
+        "transcript": (analysis.get("transcript") or [])[:200],
+        "structure": [{k: s.get(k) for k in ("from", "to", "part", "what")} for s in analysis.get("structure") or []],
+    }, ensure_ascii=False)}]
+    content += [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b, "detail": "high"}}
+                for b in images[:STATS_MAX_IMAGES]]
+    last = None
+    for m in MODELS:
+        try:
+            r = client.chat.completions.create(
+                model=m, temperature=0, response_format={"type": "json_object"},
+                messages=[{"role": "system", "content": STATS_SYSTEM.format(language=language)},
+                          {"role": "user", "content": content}])
+            return clean_stats(json.loads(r.choices[0].message.content), duration)
+        except Exception as e:
+            last = e
+    raise RuntimeError(f"Dirbtinis intelektas neatsakė: {last}")

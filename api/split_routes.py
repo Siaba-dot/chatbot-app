@@ -53,7 +53,7 @@ def _drop(d, name):
         os.unlink(os.path.join(d, name))
 
 
-def register(app, current_user, load, pdir, save, public, max_upload):
+def register(app, current_user, load, pdir, save, public, max_upload, **_):
     @app.post("/api/projects/{pid}/split_bg")
     def split_bg_upload(pid: str, file: UploadFile = File(...), user=Depends(current_user)):
         """Viršutinis fonas: nuotrauka arba video (garsas nenaudojamas). Įjungia išdėstymą „Fonas viršuje“."""
