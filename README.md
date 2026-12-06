@@ -129,6 +129,53 @@ Viskas, ką daro automatinis montažas (pauzių kirpimas, triukšmo valymas, tit
 
 Be naršyklės: `python3 reels_studio.py SUMONTUOTA.mp4 REELS.mp4 --hook "..." --cta "..." --music daina.mp3 --cover virselis.jpg`.
 
+## 🔍 Populiaraus video analizė (AI)
+Naršyklės programoje (projekto puslapis → kortelė **„🔍 Populiaraus video analizė“**). Kodas: `analyzer.py` (1 sluoksnis),
+adresai – `api/server.py` (`/analyze`, `/analyses`) ir `api/analysis_routes.py` (`/analyses/{id}/stats`), naršyklė –
+`web/src/Analyzer.jsx`, `web/src/AnalysisStats.jsx`.
+
+**1. Video analizė** – įkeliate sėkmingą video (iki 300 MB, iki 10 min., analizuojamos pirmos 3 min.):
+- kalba atpažįstama (Whisper), kirpimai randami ffmpeg (`scene_cuts`), paimami kadrai: pirmos 3 s kas 0,5 s,
+  kiekvieno plano vidurys ir pabaiga (iki 24 kadrų, `frame_times`);
+- AI (`gpt-4.1` → `gpt-4.1-mini` → `gpt-4o-mini`) gauna transkripciją, kirpimų laikus ir kadrus, grąžina JSON:
+  santrauką, pirmų 3 s aprašą, kabliukus (žodinis, tekstinis, vizualinis), montažo struktūrą pagal sekundes,
+  grafiką, tempą, CTA, perimamus principus ir **naują originalų scenarijų** jūsų tema (perimama tik struktūra,
+  svetimas tekstas nekopijuojamas); `clean()` palieka tik laukiamus laukus ir apriboja tekstų ilgius;
+- **„Kabliuko stiprumas (AI prognozė)“ 1–10** – tai AI spėjimas iš vaizdo ir kalbos, ne tikri rezultatai
+  (failas peržiūrų, žiūrėjimo laiko ir sekėjų neturi). Kadangi atsakymą kaskart kuria AI, tas pats video gali
+  gauti ±1 skirtingą balą;
+- scenarijų vienu paspaudimu galima perkelti į suflerį (filmavimas) arba į įgarsinimą;
+- įkeltas video po analizės **ištrinamas**; projekte saugomas tik analizės tekstas (paskutinės 10 analizių).
+
+**2. Tikri rezultatai iš statistikos ekrano nuotraukų** – prie analizės įkeliate 1–4 nuotraukas (Instagram
+„Peržiūrėti statistiką“, TikTok „Analytics“, YouTube Studio, iki 10 MB kiekviena):
+- AI (`gpt-4.1-mini` / `gpt-4o-mini`, `temperature=0`, kad rezultatas nesikeistų) ištraukia tik **matomus** skaičius:
+  peržiūras, pasiektus žmones, sekėjus, patiktukus, komentarus, dalinimusis, išsaugojimus, naujus sekėjus,
+  vidutinį žiūrėjimo laiką, kiek žiūrėjo iki galo ir išlaikymo kreivę; nematomas skaičius – tuščias, ne spėjamas;
+  „12,3 tūkst.“, „1.2K“, „1,2 mln.“ paverčiami skaičiais (`_count`);
+- rodiklius skaičiuoja **serveris, ne AI**: įsitraukimas % = (patiktukai + komentarai + dalinimaisi + išsaugojimai)
+  / peržiūros; peržiūros vienam sekėjui; vidutiniškai pažiūrėta video dalis %;
+- AI gauna ir analizės transkripciją bei struktūrą, todėl nurodo, **kur žiūrovai išeina ir kas tuo metu vyksta video**,
+  pateikia išvadą ir 2–5 pamokas kitam video; naršyklė nupiešia išlaikymo kreivę su išėjimo vietomis;
+- nuotraukos **nesaugomos** – projekte lieka tik ištraukti skaičiai ir išvados.
+
+**Planai ir apsauga:** tik Premium (30 analizių per mėnesį, bandymo metu – 3; administratoriui – be ribos), reikia
+serverio AI rakto. Vienu metu vienam vartotojui – viena analizė ir vienas statistikos skaitymas (429). Projektas –
+tik savininkui (kitam – 404), neprisijungus – 401. Failų vardai valomi, serverio keliai AI nesiunčiami. Testai:
+`tests/test_analyzer.py`, `tests/test_analysis_stats.py`.
+
+## 🪟 „Fonas viršuje“ ir 🎯 3D akcentų taikymas
+- **„Fonas viršuje“** (9:16, skirtukas „Stilius“): viršuje – sava nuotrauka ar video (kartojamas be garso), apačioje –
+  reelsas su originaliu garsu; sandūra persidengia, viršutinis sluoksnis palaipsniui skaidrėja, minkštas šešėlis.
+  Sandūrą ir abu vaizdus galima tempti peržiūroje, slankikliai „Perėjimo plotis“ ir „Šešėlio stiprumas“. Kodas:
+  `splitbg.py`, `api/split_routes.py`, `web/src/SplitLayout.jsx`; sudedama `reels_studio.finish` pradžioje, todėl
+  titrai – virš abiejų sluoksnių. Testai: `tests/test_splitbg.py`.
+- **3D žiedas, rodyklė, kortelė** taikosi į rodomą daiktą (`aim.py`): be AI – daiktas, kuris išsiskiria iš aplinkos ir
+  juda (ne veidas, ne kraštai, ne titrų juosta), siūloma tik po žodžių „štai“, „čia“, „produktas“…; su AI (Premium) –
+  modelis pažiūri į kadrą ir tai, kas sakoma, ir pasako, ar daiktas rodomas ir kur (iki 6 kadrų vienam paleidimui).
+  Vieta nenurodyta (autopilotas, laiko juosta) – daiktas randamas pačiame kadre; elementas **seka daiktą**
+  (šablono atitikimas, OpenCV). Testai: `tests/test_aim.py`.
+
 ## 🔐 Klientai ir planai (svetainei)
 Kai Streamlit Secrets (⋮ → Settings → Secrets) aprašomi klientai, studija atsidaro tik prisijungus:
 

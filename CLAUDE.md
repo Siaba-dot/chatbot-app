@@ -11,10 +11,10 @@ Tai tikrina `tests/test_architecture.py`.
 | Sl. | Paskirtis | Moduliai |
 |---|---|---|
 | 0 | Pagrindas: ffmpeg įrankiai, tekstai, stilius, geometrija | `video_editor.py`, `scripts.py`, `style.py`, `geom.py` |
-| 1 | Efektai ir analizė (vienas efektas = viena vieta) | `animations.py`, `accents.py`, `fxpack.py`, `automontage.py` |
+| 1 | Efektai ir analizė (vienas efektas = viena vieta) | `animations.py`, `accents.py`, `aim.py`, `fxpack.py`, `automontage.py`, `screenfx.py`, `officefx.py`, `splitbg.py`, `bgswap.py`, `logos.py`, `aitheme.py`, `analyzer.py` |
 | 2 | Galutinio video sudėjimas (ffmpeg grafas) | `reels_studio.py` |
 | 3 | Darbų eiga: paruošimas → montažas → efektai → rezultatas | `engine.py` |
-| 4 | Sąsajos: HTTP API ir senoji Streamlit studija | `api/server.py`, `accounts.py`, `clips_ui.py`, `main.py`, `pages/` |
+| 4 | Sąsajos: HTTP API ir senoji Streamlit studija | `api/server.py`, `api/*_routes.py`, `api/uploads.py`, `accounts.py`, `clips_ui.py`, `main.py`, `pages/` |
 | – | Naršyklės programa (React) – kalba tik per `/api/*` | `web/src/` |
 
 Kryptis: `web → api/server (4) → engine (3) → reels_studio (2) → efektai (1) → pagrindas (0)`.
@@ -23,6 +23,8 @@ Taisyklės:
 - 0–3 sluoksniuose **nėra** `streamlit`, `fastapi` ir kitų žiniatinklio karkasų. Juos galima paleisti ir testuoti be serverio.
 - **Importų ciklų nėra.** Jei dviem moduliams reikia to paties, bendra dalis keliama žemyn (pvz. `style.py`, `geom.py`).
 - Naujas modulis įrašomas į `LAYERS` (`tests/test_architecture.py`). Tai sąmoningas sprendimas, kuriam sluoksniui jis priklauso.
+- `server.py` arti eilučių ribos – nauji adresai keliami į `api/<sritis>_routes.py` su `register(app, current_user, …)`
+  (pvz. `voice_routes`, `split_routes`, `analysis_routes`); serverio funkcijos perduodamos parametrais, ne importu.
 - Žinoma techninė skola surašyta `KNOWN_DEBT`. Jos **negalima didinti**, o sutvarkytą reikia išbraukti.
 - `web/src` neturi verslo logikos (kainų, limitų, teisių). Viską sprendžia serveris, o naršyklė tik rodo.
 
