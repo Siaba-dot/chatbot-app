@@ -1816,17 +1816,15 @@ def split_clip(pid: str, cid: str, body: SplitBody, user=Depends(current_user)):
     return _public(proj)
 
 
-# ---------- 🔍 populiaraus video analizė (kabliukai, struktūra, naujas scenarijus) ----------
+# ---------- 🔍 populiaraus video analizė (kabliukai, struktūra, scenarijai vartotojo sričiai) ----------
 ANALYZE_MAX_UPLOAD = 300 * 1024 * 1024
 
 
-def _run_analyze(jid, user, pid, path, topic, name):
+def _run_analyze(jid, user, pid, path, topic, name, niche=""):
     import analyzer
     try:
         client = openai_client(user)
-        res = analyzer.analyze(client, path, topic, progress=lambda x, m: _job_update(jid, progress=x, message=m))
-        aid = uuid.uuid4().hex[:10]
-        item = dict(res, id=aid, name=name, topic=topic, created=time.time())
+        item = dict(analyzer.analyze(client, path, topic, progress=lambda x, m: _job_update(jid, progress=x, message=m), niche=niche), id=uuid.uuid4().hex[:10], name=name, topic=topic, niche=niche, created=time.time())
         with _jobs_lock:
             proj = _load(user, pid)
             proj["analyses"] = ([item] + proj.get("analyses", []))[:10]
@@ -1844,8 +1842,8 @@ def _run_analyze(jid, user, pid, path, topic, name):
 
 
 @app.post("/api/projects/{pid}/analyze")
-def analyze_video(pid: str, file: UploadFile = File(...), topic: str = Form(""), user=Depends(current_user)):
-    """🔍 Įkeltas populiarus video -> transkripcija, 3 s, kabliukai, struktūra, grafika, CTA, naujas scenarijus."""
+def analyze_video(pid: str, file: UploadFile = File(...), topic: str = Form(""), niche: str = Form(""), user=Depends(current_user)):
+    """🔍 Įkeltas populiarus video -> 3 s, kabliukai, struktūra, grafika, CTA ir keli scenarijai vartotojo sričiai."""
     _load(user, pid)
     if user["plan"] not in AI_PLANS:
         raise HTTPException(400, "Video analizė – Premium plane.")
@@ -1853,12 +1851,13 @@ def analyze_video(pid: str, file: UploadFile = File(...), topic: str = Form(""),
         raise HTTPException(400, "Studijoje nenustatytas AI raktas – kreipkitės į administratorių.")
     lft = accounts.left(user["username"], "analyses")
     if lft is not None and lft < 1:
-        lim = accounts.limits_for(user["username"])["analyses"]
-        raise HTTPException(429, f"Šio mėnesio video analizių limitas ({lim}) išnaudotas.")
+        raise HTTPException(429, f"Šio mėnesio video analizių limitas ({accounts.limits_for(user['username'])['analyses']}) išnaudotas.")
     with _jobs_lock:
         if any(j["user"] == user["username"] and j["kind"] == "analyze" and j["status"] in ("queued", "running")
                and j["id"] not in _cancelled for j in _jobs.values()):
             raise HTTPException(429, "Palaukite, kol baigsis ankstesnė analizė")
+    if not (niche := niche.strip()[:200] or accounts.get_niche(user["username"]) or topic.strip()[:200]):
+        raise HTTPException(400, "Nurodykite savo sritį (pvz. „manikiūro salonas“), kad scenarijai būtų jums.")
     path = os.path.join(_pdir(user, pid), "analyze_" + uuid.uuid4().hex[:10])  # vardas – tik serverio
     size = 0
     with open(path, "wb") as f:
@@ -1882,7 +1881,8 @@ def analyze_video(pid: str, file: UploadFile = File(...), topic: str = Form(""),
     with _jobs_lock:
         _jobs[jid] = {"id": jid, "user": user["username"], "project": pid, "kind": "analyze", "status": "running",
                       "progress": 0.0, "message": "Pradedu analizę…", "created": time.time(), "result": None}
-    _pool.submit(_run_analyze, jid, user, pid, path, topic.strip()[:300], name)
+    accounts.set_niche(user["username"], niche)
+    _pool.submit(_run_analyze, jid, user, pid, path, topic.strip()[:300], name, niche)
     return _jobs[jid]
 
 
@@ -1925,7 +1925,7 @@ def logo_image(lid: str, user=Depends(current_user)):
 
 @app.get("/api/projects/{pid}/analyses")
 def list_analyses(pid: str, user=Depends(current_user)):
-    return {"analyses": _load(user, pid).get("analyses", []), "left": accounts.left(user["username"], "analyses")}
+    return {"analyses": _load(user, pid).get("analyses", []), "left": accounts.left(user["username"], "analyses"), "niche": accounts.get_niche(user["username"])}
 
 
 @app.delete("/api/projects/{pid}/analyses/{aid}")
