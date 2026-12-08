@@ -8,6 +8,9 @@ const IDEAS = [
   "Kalėdinis stilius",
   "Padaryk kaip kino anonsą",
   "Sutrumpink iki 15 sekundžių",
+  "Svarbiausią žodį parodyk 3D raidėmis",
+  "Apvesk produktą 3D žiedu",
+  "Įjunk lipdukus ir debesėlius",
   "Muziką parink energingesnę",
   "Pradžioje užrašas „-20 % iki penktadienio“",
   "Pabaigoje pakviesk rašyti žinutę",
@@ -69,7 +72,7 @@ export default function Director({ id, user, busyJob, onChanged, onAiScene, setE
       ) : (
         <div style={{ marginTop: 10 }}>
           <div className="dir-msgs" ref={box}>
-            {!msgs.length && <div className="hint">Pvz.: „Antra scena nuobodi – įdėk ką nors gyvesnio“, „Titrus padaryk kaip kino anonse“, „Balsas tegul būna vyriškas“.</div>}
+            {!msgs.length && <div className="hint">Pvz.: „Antra scena nuobodi – įdėk ką nors gyvesnio“, „Titrus padaryk kaip kino anonse“, „Balsas tegul būna vyriškas“, „Ties 5 sekunde pridėk dūžtantį ekraną“. Efektai dedami ant jūsų video – originalas lieka.</div>}
             {msgs.map((m, i) => (
               <div key={i} className={"dir-msg " + m.role}>{m.text}
                 {m.done && m.done.length > 0 && <div className="dir-done">{m.done.map((d, k) => <div key={k}>✓ {d}</div>)}</div>}
