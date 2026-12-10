@@ -38,7 +38,7 @@ import engine  # noqa: E402
 import logos  # noqa: E402
 import reels_studio  # noqa: E402
 import video_editor  # noqa: E402
-from api import analysis_routes, split_routes, voice_routes  # noqa: E402
+from api import analysis_routes, cover_routes, director_fx, split_routes, voice_routes  # noqa: E402
 
 DATA = accounts.DATA_DIR
 PROJECTS = os.path.join(DATA, "projects")
@@ -2212,8 +2212,8 @@ def _run_job(jid, user, pid, kind, quick, words):
         if not quick:
             say("Kuriu viršelį ir aprašymą…")
             try:
-                engine.cover(prep["src"], os.path.join(d, "cover.jpg"), proj["settings"],
-                             width=fin.get("width") or 1080, height=fin.get("height") or 1920)
+                cover_routes.make(proj.get("cover"), d, prep["src"], os.path.join(d, "cover.jpg"), proj["settings"],
+                                  fin.get("width") or 1080, fin.get("height") or 1920, _cover_src(proj, prep))
                 result["cover"] = "cover.jpg"
             except Exception:
                 traceback.print_exc()
@@ -2384,7 +2384,9 @@ def _run_extra_formats(jid, user, pid, extra, ctx):
                 w_, h_ = engine.FORMAT_SIZES.get(f, (1080, 1920))
                 entry = {"fmt": f, "file": f"reels_{tag}.mp4"}
                 try:
-                    engine.cover(src_f, os.path.join(d, f"cover_{tag}.jpg"), st_f, width=w_, height=h_)
+                    own = proj.get("cover") is not None  # pasirinktas viršelis – iš tos pačios medžiagos kaip pagrindinis
+                    cover_routes.make(proj.get("cover"), d, prep["src"] if own else src_f,
+                                      os.path.join(d, f"cover_{tag}.jpg"), st_f, w_, h_, _cover_src(proj, prep))
                     entry["cover"] = f"cover_{tag}.jpg"
                 except Exception:
                     traceback.print_exc()
@@ -2809,7 +2811,9 @@ def _director_tools():
         s(("set_voiceover", "Set AI voiceover text and/or voice (whole video). on=false turns it off."),
           text=st, voice=st, on={"type": "boolean"}),
         s(("replace_scene", "Replace the visual of one scene with a different free stock video found by an English "
-                            "search query (1-3 concrete visual words).", ["clip_id", "query"]), clip_id=st, query=st),
+                            "search query (1-3 concrete visual words). replace_own=true ONLY when the user clearly "
+                            "asked to replace their OWN filmed scene/photo.", ["clip_id", "query"]), clip_id=st,
+          query=st, replace_own={"type": "boolean"}),
         s(("remove_scene", "Remove a scene (clip) from the video.", ["clip_id"]), clip_id=st),
         s(("move_scene", "Move a scene to a new position (0 = first).", ["clip_id", "position"]),
           clip_id=st, position=intg),
@@ -2824,8 +2828,8 @@ def _director_tools():
         s(("ai_scene", "Create a NEW AI-generated shot (Google, high quality) for a scene. Use when the user asks for "
                        "AI/generated/exact visuals, or when replace_scene reports no high-quality stock video. "
                        "prompt – one vivid English shot description (subject, action, setting, light, camera).",
-           ["clip_id", "prompt"]), clip_id=st, prompt=st),
-    ]
+           ["clip_id", "prompt"]), clip_id=st, prompt=st, replace_own={"type": "boolean"}),
+    ] + director_fx.tools()
 
 
 def _director_state(proj):
@@ -2841,7 +2845,7 @@ def _director_state(proj):
     if proj.get("lines"):
         texts = proj.get("line_texts") or [t for _, _, t in proj["lines"]]
         subs = [[i, round(a, 1), t] for i, ((a, _b, _t), t) in enumerate(zip(proj["lines"], texts))]
-    return {"settings": {k: s_.get(k) for k in DIRECTOR_SETTINGS + ("effects",)},
+    return {"settings": {k: s_.get(k) for k in DIRECTOR_SETTINGS + ("effects",)}, "fx": director_fx.state(s_),
             "voiceover": s_.get("voiceover"), "scenes": clips, "subtitles": subs}
 
 
@@ -2852,7 +2856,7 @@ def _director_options():
             "music": list(o["music"]), "transitions": o["transitions"], "effects": list(reels_studio.EFFECTS),
             "subs_pos": list(reels_studio.SUBTITLE_POSITIONS), "length": list(reels_studio.LENGTHS),
             "progress_bar": ["Viršuje", "Apačioje", "Nėra"],
-            "voices": {**engine.GEMINI_VOICES, **engine.VOICES}}
+            "voices": {**engine.GEMINI_VOICES, **engine.VOICES}, **director_fx.options()}
 
 
 DIRECTOR_AI_MAX = 3  # daugiausia AI kadrų vienai AI režisieriaus žinutei
@@ -2936,10 +2940,9 @@ def _director_exec(user, pid, name, a, proposals):
         update_settings(pid, SettingsBody(settings={"voiceover": vo}), user)
         return "ok"
     if name == "replace_scene":
-        if clip.get("image"):
-            return "error: this scene is the user's photo – do not replace own material"
-        if not clip.get("auto"):
-            return "error: this is the user's own video – suggest it instead of replacing"
+        if not clip.get("auto") and not a.get("replace_own"):
+            return ("error: this is the user's own video/photo – add effects on top (add_effect) or, only if the "
+                    "user clearly asked to replace it, call again with replace_own=true")
         provider = stock_provider()
         if not provider:
             return "error: stock video key missing"
@@ -2958,7 +2961,7 @@ def _director_exec(user, pid, name, a, proposals):
             new["trim"] = [0.0, round(want, 3)]
         if clip.get("sound"):
             new["sound"] = clip["sound"]
-        if clip["path"].startswith(_pdir(user, pid)) and os.path.exists(clip["path"]):
+        if clip.get("auto") and clip["path"].startswith(_pdir(user, pid)) and os.path.exists(clip["path"]):
             os.unlink(clip["path"])
         _stock_used_add(user, [(provider, best["id"])])
         proj["clips"] = [new if c["id"] == clip["id"] else c for c in proj["clips"]]
@@ -3001,9 +3004,14 @@ def _director_exec(user, pid, name, a, proposals):
         return "ok"
     if name == "no_change":
         return "ok, nothing changed"
+    if name in director_fx.NAMES:  # ✨ efektai, grafika, animacijos – per įprastą /settings
+        patch, res = director_fx.apply(name, a, proj["settings"])
+        if patch:
+            update_settings(pid, SettingsBody(settings=patch), user)
+        return res
     if name == "ai_scene":
-        if not clip.get("auto") and not clip.get("ai_scene"):
-            return "error: this is the user's own video/photo – do not replace own material"
+        if not clip.get("auto") and not clip.get("ai_scene") and not a.get("replace_own"):
+            return "error: this is the user's own video/photo – replace only if clearly asked (replace_own=true)"
         return _director_queue_ai(user, clip, str(a["prompt"])[:400], proposals)
     return "error: unknown tool"
 
@@ -3030,7 +3038,8 @@ def _director_describe(name, a):
             "replace_scene": f"🎞 scenos vaizdas pakeistas („{a.get('query', '')}“)",
             "remove_scene": "🗑 scena pašalinta", "move_scene": "↕ scena perkelta", "trim_scene": "✂ scena apkarpyta",
             "scene_music": "🎵 scenos muzika" + (f": {a.get('track')}" if a.get("track") else " pašalinta"),
-            "edit_subtitle": f"💬 titras pataisytas: „{str(a.get('text', ''))[:60]}“"}.get(name, "")
+            "edit_subtitle": f"💬 titras pataisytas: „{str(a.get('text', ''))[:60]}“"}.get(name, "") \
+        or director_fx.describe(name, a)
 
 
 class DirectorBody(BaseModel):
@@ -3064,7 +3073,8 @@ def director(pid: str, body: DirectorBody, user=Depends(current_user)):
         "You are the AI video director inside a Lithuanian Reels editing studio. The user tells you in plain words "
         "what to change in their short video; you make the changes with the tools, then reply briefly (1-3 short "
         f"sentences, in Lithuanian, friendly) what you changed. Use only values from OPTIONS. Scenes are clips in "
-        "order. For better visuals use replace_scene (it accepts only high-quality free stock and, if none exists, "
+        "order. Effects, 3D accents, graphics and animations are added ON TOP of any scene, also the user's own "
+        "footage (add_effect, set_graphics, set_animations) – the original video stays. For better visuals use replace_scene (it accepts only high-quality free stock and, if none exists, "
         "automatically creates an AI shot); use ai_scene directly when the user asks for AI/generated/exact visuals. To shorten the video, set 'length' and/or shorten the voiceover text and "
         "remove or trim scenes. Never invent clip ids. If something cannot be done, say so and suggest how. "
         "On-screen texts: 'hook' is the big text at the START, 'cta' is the call-to-action text shown on screen at "
@@ -3350,5 +3360,10 @@ def mute_clip(pid: str, cid: str, body: MuteBody, user=Depends(current_user)):
     return _public(proj)
 
 
-for _routes in (voice_routes, split_routes, analysis_routes):  # 🎙 įgarsinimas, 🪟 „Fonas viršuje“, 📊 statistika
-    _routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD, ai=lambda u: openai_client(u))
+def _cover_src(proj, prep):
+    return lambda t: cover_routes.src_time(prep, t, proj["settings"].get("speed", 1.0))
+
+
+for _routes in (voice_routes, split_routes, analysis_routes, cover_routes):  # 🎙 📊 🪟 🖼 viršelis
+    _routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD, ai=lambda u: openai_client(u),
+                     prep=_load_prep)

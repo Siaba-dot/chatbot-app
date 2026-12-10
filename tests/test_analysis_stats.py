@@ -48,7 +48,8 @@ def ai(mocks, monkeypatch):
 def analysis(client, h, media):
     pid = new_project(client, h)
     with open(media["portrait"], "rb") as f:
-        r = client.post(f"/api/projects/{pid}/analyze", files={"file": ("v.mp4", f)}, headers=h)
+        r = client.post(f"/api/projects/{pid}/analyze", files={"file": ("v.mp4", f)},
+                        data={"niche": "manikiūro salonas"}, headers=h)
     st = wait_job(client, h, r.json())
     assert st["status"] == "done", st
     return pid, st["result"]

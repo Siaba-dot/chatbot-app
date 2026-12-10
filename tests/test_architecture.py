@@ -18,7 +18,7 @@ LAYERS = {
     "animations": 1, "accents": 1, "aim": 1, "bgswap": 1, "analyzer": 1, "logos": 1, "aitheme": 1, "screenfx": 1, "officefx": 1, "splitbg": 1, "fxpack": 1, "automontage": 1,
     "reels_studio": 2,
     "engine": 3,
-    "accounts": 4, "split_routes": 4, "analysis_routes": 4, "voice_routes": 4, "uploads": 4, "clips_ui": 4, "main": 4, "server": 4, "pages": 4,
+    "accounts": 4, "split_routes": 4, "analysis_routes": 4, "director_fx": 4, "cover_routes": 4, "voice_routes": 4, "uploads": 4, "clips_ui": 4, "main": 4, "server": 4, "pages": 4,
     "make_music": 0, "make_backgrounds": 0,
 }
 FRAMEWORKS = {"streamlit", "fastapi", "starlette", "uvicorn"}
