@@ -11,6 +11,7 @@ import Analyzer from "./Analyzer.jsx";
 import LogoMentions from "./LogoMentions.jsx";
 import AiGraphics from "./AiGraphics.jsx";
 import Director from "./Director.jsx";
+import CoverPicker from "./CoverPicker.jsx";
 import FxTimeline from "./FxTimeline.jsx";
 import Accents3D from "./Accents3D.jsx";
 import { SplitLayoutCard, SplitLayoutEditor } from "./SplitLayout.jsx";
@@ -85,6 +86,9 @@ const PUBLISH = [
 
 // Telefone „Dalintis“ rodomas visada; jei naršyklė neleidžia dalintis failu (pvz. Instagram / Facebook vidinė
 // naršyklė) – video atsisiunčiamas ir paaiškinama, ką daryti toliau.
+// failo versija adrese: naujas video ar perkurtas viršelis – naujas adresas (naršyklė neima senos kopijos)
+const ver = x => (x ? x.at + (x.cover_at ? "-" + Math.round(x.cover_at) : "") : "");
+
 const CAN_SHARE = (() => {
   try {
     return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent + (navigator.maxTouchPoints > 1 ? " iPad" : ""));
@@ -105,6 +109,7 @@ export default function Editor({ id, user }) {
   const [uploads, setUploads] = useState([]);
   const [error, setError] = useState("");
   const [show, setShow] = useState("live");   // live | preview | final
+  const [coverOpen, setCoverOpen] = useState(false);
   const [toast, setToast] = useState("");
   const [lines, setLines] = useState(null);
   const saveTimer = useRef(null);
@@ -466,7 +471,7 @@ export default function Editor({ id, user }) {
   const busy = !!job;
   const cats = ["Visi", ...opts.template_categories];
   const templates = Object.entries(opts.templates).filter(([, t]) => cat === "Visi" || t.category === cat);
-  const stamp = x => (x ? "&v=" + x.at : "");
+  const stamp = x => (x ? "&v=" + ver(x) : "");
 
   const steps = [
     ["Medžiaga", "Įkelkite ar nufilmuokite", hasClips],
@@ -561,10 +566,15 @@ export default function Editor({ id, user }) {
             <div className="row">
               <h3 style={{ margin: 0 }}>🎉 Jūsų video paruoštas</h3>
               <span className="spacer" />
+              <button className={"btn small" + (coverOpen ? " accent" : " ghost")} onClick={() => setCoverOpen(!coverOpen)}>🖼 Keisti viršelį</button>
               {(out.final.formats || []).length > 1 && (
-                <a className="btn ghost small" href={fileUrl(`/projects/${id}/files/visi_formatai.zip`, "&download=1&v=" + out.final.at)}>📦 Visi (ZIP)</a>
+                <a className="btn ghost small" href={fileUrl(`/projects/${id}/files/visi_formatai.zip`, "&download=1&v=" + ver(out.final))}>📦 Visi (ZIP)</a>
               )}
             </div>
+            {coverOpen && (
+              <CoverPicker id={id} final={out.final} setError={setError} setToast={setToast}
+                           onSaved={p => setProj(p)} />
+            )}
             {(out.final.formats_pending || []).length > 0 && (
               <div className="hint" style={{ margin: "6px 0" }}>
                 ⏳ Kiti formatai ({out.final.formats_pending.join(", ")}) kuriami fone
@@ -575,13 +585,13 @@ export default function Editor({ id, user }) {
             <div className="formats">
               {(out.final.formats || [{ fmt: s.format, file: "reels.mp4", cover: out.final.cover }]).map(f => (
                 <div className="fmt" key={f.fmt}>
-                  <div className="fmt-img">{f.cover && <img src={fileUrl(`/projects/${id}/files/${f.cover}`, "&v=" + out.final.at)} alt="" />}</div>
+                  <div className="fmt-img">{f.cover && <img src={fileUrl(`/projects/${id}/files/${f.cover}`, "&v=" + ver(out.final))} alt="" />}</div>
                   <b>{f.fmt}</b>
                   <span className="hint">{{ "9:16": "Reels, TikTok, Shorts", "16:9": "YouTube", "4:5": "Instagram įrašas", "1:1": "Kvadratas" }[f.fmt]}</span>
                   {CAN_SHARE && <button className="btn small gold" onClick={() => shareVideo(f)} disabled={!!sharing}>
                     {sharing === f.file ? "Ruošiama…" : "📲 Dalintis"}</button>}
                   <a className="btn small" href={fileUrl(`/projects/${id}/files/${f.file}`, "&download=1&v=" + out0.final.at)}>⬇ Video</a>
-                  {f.cover && <a className="btn small ghost" href={fileUrl(`/projects/${id}/files/${f.cover}`, "&download=1&v=" + out0.final.at)}>⬇ Viršelis</a>}
+                  {f.cover && <a className="btn small ghost" href={fileUrl(`/projects/${id}/files/${f.cover}`, "&download=1&v=" + ver(out0.final))}>⬇ Viršelis</a>}
                 </div>
               ))}
             </div>

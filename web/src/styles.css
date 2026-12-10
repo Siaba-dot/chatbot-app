@@ -574,3 +574,15 @@ video:fullscreen, video:-webkit-full-screen, .screen video:fullscreen { object-f
 .stats-chart .curve { fill: none; stroke: var(--amber); stroke-width: 2; stroke-linejoin: round; }
 .stats-chart .dot { fill: var(--amber); stroke: var(--panel); stroke-width: 2; }
 .stats-chart .drop { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+
+/* 🖼 viršelio pasirinkimas */
+.cover-picker { display: flex; gap: 16px; margin: 12px 0; padding: 12px; border: 1px solid rgba(227, 155, 46, .25);
+  border-radius: 12px; align-items: flex-start; }
+.cover-img { flex: none; width: 160px; }
+.cover-img img { width: 100%; border-radius: 8px; display: block; background: #000; }
+.cover-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 640px) {
+  .cover-picker { flex-direction: column; }
+  .cover-img { width: 50%; margin: 0 auto; }
+  .cover-side .chips { flex-wrap: wrap; overflow: visible; }  /* visi viršelio pasirinkimai matomi iškart */
+}

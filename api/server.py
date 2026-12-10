@@ -38,7 +38,7 @@ import engine  # noqa: E402
 import logos  # noqa: E402
 import reels_studio  # noqa: E402
 import video_editor  # noqa: E402
-from api import analysis_routes, director_fx, split_routes, voice_routes  # noqa: E402
+from api import analysis_routes, cover_routes, director_fx, split_routes, voice_routes  # noqa: E402
 
 DATA = accounts.DATA_DIR
 PROJECTS = os.path.join(DATA, "projects")
@@ -2212,8 +2212,8 @@ def _run_job(jid, user, pid, kind, quick, words):
         if not quick:
             say("Kuriu viršelį ir aprašymą…")
             try:
-                engine.cover(prep["src"], os.path.join(d, "cover.jpg"), proj["settings"],
-                             width=fin.get("width") or 1080, height=fin.get("height") or 1920)
+                cover_routes.make(proj.get("cover"), d, prep["src"], os.path.join(d, "cover.jpg"), proj["settings"],
+                                  fin.get("width") or 1080, fin.get("height") or 1920, _cover_src(proj, prep))
                 result["cover"] = "cover.jpg"
             except Exception:
                 traceback.print_exc()
@@ -2384,7 +2384,9 @@ def _run_extra_formats(jid, user, pid, extra, ctx):
                 w_, h_ = engine.FORMAT_SIZES.get(f, (1080, 1920))
                 entry = {"fmt": f, "file": f"reels_{tag}.mp4"}
                 try:
-                    engine.cover(src_f, os.path.join(d, f"cover_{tag}.jpg"), st_f, width=w_, height=h_)
+                    own = proj.get("cover") is not None  # pasirinktas viršelis – iš tos pačios medžiagos kaip pagrindinis
+                    cover_routes.make(proj.get("cover"), d, prep["src"] if own else src_f,
+                                      os.path.join(d, f"cover_{tag}.jpg"), st_f, w_, h_, _cover_src(proj, prep))
                     entry["cover"] = f"cover_{tag}.jpg"
                 except Exception:
                     traceback.print_exc()
@@ -3358,5 +3360,10 @@ def mute_clip(pid: str, cid: str, body: MuteBody, user=Depends(current_user)):
     return _public(proj)
 
 
-for _routes in (voice_routes, split_routes, analysis_routes):  # 🎙 įgarsinimas, 🪟 „Fonas viršuje“, 📊 statistika
-    _routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD, ai=lambda u: openai_client(u))
+def _cover_src(proj, prep):
+    return lambda t: cover_routes.src_time(prep, t, proj["settings"].get("speed", 1.0))
+
+
+for _routes in (voice_routes, split_routes, analysis_routes, cover_routes):  # 🎙 📊 🪟 🖼 viršelis
+    _routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD, ai=lambda u: openai_client(u),
+                     prep=_load_prep)
