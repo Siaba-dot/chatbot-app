@@ -586,3 +586,8 @@ video:fullscreen, video:-webkit-full-screen, .screen video:fullscreen { object-f
   .cover-img { width: 50%; margin: 0 auto; }
   .cover-side .chips { flex-wrap: wrap; overflow: visible; }  /* visi viršelio pasirinkimai matomi iškart */
 }
+
+/* 🔗 vidIQ */
+.vidiq-box { margin: 12px 0; padding: 12px; border: 1px solid rgba(227, 155, 46, .25); border-radius: 12px; }
+.vidiq-item { margin-top: 10px; padding: 10px; border-radius: 10px; background: rgba(255, 255, 255, .04);
+  display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }

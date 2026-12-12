@@ -176,6 +176,22 @@ tik savininkui (kitam – 404), neprisijungus – 401. Failų vardai valomi, ser
   Vieta nenurodyta (autopilotas, laiko juosta) – daiktas randamas pačiame kadre; elementas **seka daiktą**
   (šablono atitikimas, OpenCV). Testai: `tests/test_aim.py`.
 
+## 🖼 Viršelis ir 🔗 vidIQ
+- **„🖼 Keisti viršelį“** (rezultato kortelėje): kadras iš video slankikliu arba sava nuotrauka; tekstas – kabliukas,
+  kitas tekstas arba be teksto. Viršeliai perkuriami visiems formatams per kelias sekundes (video kurti iš naujo
+  nereikia), pasirinkimas išlieka perkūrus video. Kodas: `api/cover_routes.py`, `web/src/CoverPicker.jsx`.
+  Testai: `tests/test_cover.py`.
+- **vidIQ** – kiekvienas vartotojas prisijungia **savo** vidIQ paskyra: vidIQ svetainėje
+  (`app.vidiq.com/account/settings/mcp`) susikuria API raktą (tik skaitymas) ir įklijuoja jį skiltyje
+  „🔍 Populiaraus video analizė“. Raktas patikrinamas (nemokama likučio užklausa), saugomas tik serveryje
+  užšifruotas, naršyklei rodomos tik paskutinės 4 raidės. Galimybės:
+  - **🔥 Kas dabar populiaru jūsų srityje** – Reels ir TikTok, kurie per 30 d. surinko daug daugiau peržiūrų nei
+    įprastai (idėja, pirmos 3 s, formatas, nuoroda); Premium plane išverčiama į lietuvių kalbą;
+  - **📊 Kabliuko įvertinimas** 0–100 skirtuke „✍️ Tekstai“.
+  Užklausos naudoja vartotojo vidIQ plano kreditus (paieška ir įvertinimas – po 5). Ribos: viena užklausa vienu metu,
+  20 per 10 min. (429). Kodas: `vidiq.py` (MCP, `REELS_VIDIQ_MCP`), `api/vidiq_routes.py`, `web/src/Vidiq.jsx`.
+  Testai: `tests/test_vidiq.py` (vidIQ visada imituojamas).
+
 ## 🔐 Klientai ir planai (svetainei)
 Kai Streamlit Secrets (⋮ → Settings → Secrets) aprašomi klientai, studija atsidaro tik prisijungus:
 

@@ -12,6 +12,7 @@ import LogoMentions from "./LogoMentions.jsx";
 import AiGraphics from "./AiGraphics.jsx";
 import Director from "./Director.jsx";
 import CoverPicker from "./CoverPicker.jsx";
+import { HookScore } from "./Vidiq.jsx";
 import FxTimeline from "./FxTimeline.jsx";
 import Accents3D from "./Accents3D.jsx";
 import { SplitLayoutCard, SplitLayoutEditor } from "./SplitLayout.jsx";
@@ -868,6 +869,7 @@ export default function Editor({ id, user }) {
               <input className="input" value={s.hook} maxLength={80} placeholder="Pvz.: 3 klaidos, kurias daro visi"
                      onChange={e => set({ hook: e.target.value })} />
             </div>
+            <HookScore text={s.hook || ""} setError={setError} />
             <Chips items={opts.hook_positions.map(x => [x, x])} value={s.hook_pos} onChange={v => set({ hook_pos: v })} />
             <div className="field">
               <label>Kvietimas pabaigoje (CTA)</label>

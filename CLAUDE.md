@@ -11,7 +11,7 @@ Tai tikrina `tests/test_architecture.py`.
 | Sl. | Paskirtis | Moduliai |
 |---|---|---|
 | 0 | Pagrindas: ffmpeg įrankiai, tekstai, stilius, geometrija | `video_editor.py`, `scripts.py`, `style.py`, `geom.py` |
-| 1 | Efektai ir analizė (vienas efektas = viena vieta) | `animations.py`, `accents.py`, `aim.py`, `fxpack.py`, `automontage.py`, `screenfx.py`, `officefx.py`, `splitbg.py`, `bgswap.py`, `logos.py`, `aitheme.py`, `analyzer.py` |
+| 1 | Efektai ir analizė (vienas efektas = viena vieta) | `animations.py`, `accents.py`, `aim.py`, `fxpack.py`, `automontage.py`, `screenfx.py`, `officefx.py`, `splitbg.py`, `bgswap.py`, `logos.py`, `aitheme.py`, `analyzer.py`, `vidiq.py` |
 | 2 | Galutinio video sudėjimas (ffmpeg grafas) | `reels_studio.py` |
 | 3 | Darbų eiga: paruošimas → montažas → efektai → rezultatas | `engine.py` |
 | 4 | Sąsajos: HTTP API ir senoji Streamlit studija | `api/server.py`, `api/*_routes.py`, `api/uploads.py`, `accounts.py`, `clips_ui.py`, `main.py`, `pages/` |
@@ -24,7 +24,7 @@ Taisyklės:
 - **Importų ciklų nėra.** Jei dviem moduliams reikia to paties, bendra dalis keliama žemyn (pvz. `style.py`, `geom.py`).
 - Naujas modulis įrašomas į `LAYERS` (`tests/test_architecture.py`). Tai sąmoningas sprendimas, kuriam sluoksniui jis priklauso.
 - `server.py` arti eilučių ribos – nauji adresai keliami į `api/<sritis>_routes.py` su `register(app, current_user, …)`
-  (pvz. `voice_routes`, `split_routes`, `analysis_routes`); serverio funkcijos perduodamos parametrais, ne importu.
+  (pvz. `voice_routes`, `split_routes`, `analysis_routes`, `cover_routes`, `vidiq_routes`); serverio funkcijos perduodamos parametrais, ne importu.
 - Žinoma techninė skola surašyta `KNOWN_DEBT`. Jos **negalima didinti**, o sutvarkytą reikia išbraukti.
 - `web/src` neturi verslo logikos (kainų, limitų, teisių). Viską sprendžia serveris, o naršyklė tik rodo.
 
