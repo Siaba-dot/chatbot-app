@@ -1,4 +1,5 @@
 """Atsisiunčiamas visada naujausias video – ne sena naršyklės talpyklos kopija."""
+import glob
 import os
 import re
 
@@ -26,6 +27,8 @@ def test_download_is_not_cached_and_returns_new_render(client, make_user):
 
 
 def test_web_download_links_carry_version():
-    src = open(os.path.join(ROOT, "web", "src", "Editor.jsx"), encoding="utf-8").read()
+    # atsisiuntimo nuorodos dabar ir studijos eksporto skydelyje (web/src/studio/ExportPanel.jsx) – tikrinamos visos
+    files = glob.glob(os.path.join(ROOT, "web", "src", "**", "*.jsx"), recursive=True)
+    src = "\n".join(open(f, encoding="utf-8").read() for f in files)
     links = re.findall(r'"&download=1[^)]*\)', src)
     assert links and all("&v=" in x for x in links), links

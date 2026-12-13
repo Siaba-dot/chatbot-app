@@ -18,9 +18,9 @@ export default function Veo({ id, proj, setProj, user, mode, ModeChips, chooseMo
   if (!user.veo) {
     return user.plan === "admin" ? (
       <div className="card section">
-        <h3>🎬 AI sukurti kadrai (Google Veo)</h3>
+        <h3>AI sukurti kadrai (Google Veo)</h3>
         <p className="hint">Unikalūs video kadrai pagal jūsų aprašymą, pvz. „kava pilama į puodelį, saulėtas rytas“.
-          Įjunkite: „← Mano projektai“ → „🇱🇹 Google (Gemini) raktas“.</p>
+          Įjunkite: „← Mano projektai“ → „Google (Gemini) raktas“.</p>
       </div>
     ) : null;
   }
@@ -51,23 +51,23 @@ export default function Veo({ id, proj, setProj, user, mode, ModeChips, chooseMo
       setJob(j);
       await waitJob(j.id, setJob);
       setProj(await api("/projects/" + id));
-      setToast(asClip ? "AI kadras pridėtas kaip įrašas 🎬" : "AI kadras įterptas 🎬");
+      setToast(asClip ? "AI kadras pridėtas kaip įrašas" : "AI kadras įterptas");
       setPrompt("");
-    } catch (e) { if (e.status === 499) setToast("Sustabdyta ■"); else setError(e.message); }
+    } catch (e) { if (e.status === 499) setToast("Sustabdyta"); else setError(e.message); }
     finally { setJob(null); }
   }
 
   return (
     <div className="section card">
-      <h3 style={{ marginTop: 0 }}>🎬 AI sukurs kadrą (Google Veo)</h3>
+      <h3 style={{ marginTop: 0 }}>AI sukurs kadrą (Google Veo)</h3>
       <div className="hint" style={{ marginBottom: 10 }}>
         Aprašykite, ką turi rodyti kamera – AI sukurs unikalų video, kokio neturi niekas kitas. Kūrimas trunka 1–3 min.
         Kuriamas 4 s kadras pigiausiu Google modeliu – apie 0,20–0,40 € už kadrą. Kiekvienas kadras išsaugomas
-        „📚 Mano AI kadrai“ – kituose Reels'uose jį naudosite nemokamai.
+        „Mano AI kadrai“ – kituose Reels'uose jį naudosite nemokamai.
       </div>
       {user.ai && proj.prepared && (
         <div style={{ marginBottom: 10 }}>
-          <button className="btn small" onClick={suggest} disabled={busy || !!job}>{busy ? "Galvojama…" : "✨ Pasiūlyk idėjų pagal mano kalbą"}</button>
+          <button className="btn small" onClick={suggest} disabled={busy || !!job}>{busy ? "Galvojama…" : "Pasiūlyk idėjų pagal mano kalbą"}</button>
           {ideas && ideas.length > 0 && (
             <div className="clips" style={{ marginTop: 8 }}>
               {ideas.map((it, i) => (
@@ -98,11 +98,11 @@ export default function Veo({ id, proj, setProj, user, mode, ModeChips, chooseMo
           <div className="msg">{job.message}</div>
           <button className="btn small" style={{ marginTop: 8 }}
                   onClick={async () => { try { setJob(await api(`/jobs/${job.id}/cancel`, { method: "POST" })); } catch (e) { setError(e.message); } }}>
-            ■ Sustabdyti</button>
+            Sustabdyti</button>
         </div>
       ) : (
         <div className="row">
-          <button className="btn gold" disabled={prompt.trim().length < 5} onClick={() => create(false)}>🎬 Sukurti ir įterpti</button>
+          <button className="btn gold" disabled={prompt.trim().length < 5} onClick={() => create(false)}>Sukurti ir įterpti</button>
           <button className="btn" disabled={prompt.trim().length < 5} onClick={() => create(true)}>Sukurti kaip įrašą</button>
         </div>
       )}

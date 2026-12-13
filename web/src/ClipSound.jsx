@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Mic, Music, X } from "lucide-react";
 import VoiceOptions from "./VoiceOptions.jsx";
 import { api, fileUrl, upload } from "./api.js";
 
@@ -57,24 +58,24 @@ export default function ClipSound({ id, clip, opts, user, globalMusic, onClose, 
     <div className="modal" onClick={() => !busy && onClose()}>
       <div className="card" style={{ maxWidth: 520, width: "100%", maxHeight: "90vh", overflow: "auto" }} onClick={e => e.stopPropagation()}>
         <div className="row" style={{ marginBottom: 6 }}>
-          <h3 className="serif" style={{ margin: 0, fontSize: 22 }}>🎵 Garsas šiam kadrui</h3>
+          <h3 className="serif" style={{ margin: 0, fontSize: 22 }}>Garsas šiam kadrui</h3>
           <span className="spacer" />
-          <button className="btn small ghost" onClick={onClose}>✕</button>
+          <button className="btn small ghost" onClick={onClose} aria-label="Uždaryti"><X size={16} aria-hidden /></button>
         </div>
         <div className="hint" style={{ marginBottom: 10 }}>
           „{clip.name}“{clipLen ? ` · ${clipLen.toFixed(1)} s` : " · nuotrauka"}. Parinktas garsas skambės tik per šį kadrą.
         </div>
         <div className="chips" style={{ marginBottom: 12 }}>
-          <button type="button" className={"chip" + (kind === "music" ? " on" : "")} onClick={() => setKind("music")}>🎵 Muzika</button>
-          <button type="button" className={"chip" + (kind === "file" ? " on" : "")} onClick={() => setKind("file")}>⬆ Savas garsas</button>
-          <button type="button" className={"chip" + (kind === "voice" ? " on" : "")} onClick={() => { setKind("voice"); if (cur.kind !== "voice") setOrig(clip.audio === "speech" ? 30 : 0); }}>🎙 Įgarsinimas</button>
+          <button type="button" className={"chip" + (kind === "music" ? " on" : "")} onClick={() => setKind("music")}>Muzika</button>
+          <button type="button" className={"chip" + (kind === "file" ? " on" : "")} onClick={() => setKind("file")}>Savas garsas</button>
+          <button type="button" className={"chip" + (kind === "voice" ? " on" : "")} onClick={() => { setKind("voice"); if (cur.kind !== "voice") setOrig(clip.audio === "speech" ? 30 : 0); }}>Įgarsinimas</button>
         </div>
 
         {kind === "music" && (
           <>
             <div className="clips" style={{ marginBottom: 10 }}>
               {Object.entries(opts.music || {}).map(([name, desc]) => (
-                <div key={name} className="clip" style={{ cursor: "pointer", borderColor: track === name ? "var(--amber)" : undefined }}
+                <div key={name} className="clip" style={{ cursor: "pointer", borderColor: track === name ? "var(--accent)" : undefined }}
                      onClick={() => setTrack(name)}>
                   <div className="info"><b>{name}</b><span>{desc}</span></div>
                   <audio controls preload="none" src={"/api/music/" + encodeURIComponent(name)} style={{ height: 32, maxWidth: 150 }}
@@ -89,10 +90,10 @@ export default function ClipSound({ id, clip, opts, user, globalMusic, onClose, 
         {kind === "file" && (
           <>
             <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-              <label className="btn small">⬆ Įkelti muziką
+              <label className="btn small">Įkelti muziką
                 <input type="file" hidden accept="audio/*,video/mp4,video/quicktime,.mp3,.m4a,.wav,.aac,.ogg,.mp4,.mov"
                        onChange={e => { uploadSound(e.target.files[0], false); e.target.value = ""; }} /></label>
-              <label className="btn small">🎙 Įkelti balso įrašą
+              <label className="btn small">Įkelti balso įrašą
                 <input type="file" hidden accept="audio/*,video/mp4,video/quicktime,.mp3,.m4a,.wav,.aac,.ogg,.mp4,.mov"
                        onChange={e => { uploadSound(e.target.files[0], true); e.target.value = ""; }} /></label>
               {up > 0 && <span className="hint">Įkeliama {Math.round(up * 100)}%…</span>}
@@ -101,7 +102,7 @@ export default function ClipSound({ id, clip, opts, user, globalMusic, onClose, 
             {own && (
               <div className="row" style={{ marginBottom: 8 }}>
                 <audio controls src={fileUrl(`/projects/${id}/voiceover/${own.file}`)} style={{ height: 36, flex: 1 }} />
-                <span className="hint">{own.voice ? "🎙" : "🎵"} {own.name} · {own.length} s</span>
+                <span className="hint row" style={{ gap: 4 }}>{own.voice ? <Mic size={14} aria-hidden /> : <Music size={14} aria-hidden />}{own.name} · {own.length} s</span>
               </div>
             )}
             {own && slider({ label: "Garsumas", value: volume, set: setVolume })}
@@ -109,7 +110,7 @@ export default function ClipSound({ id, clip, opts, user, globalMusic, onClose, 
         )}
 
         {kind === "voice" && (!aiOk ? (
-          <p className="hint">🎙 AI įgarsinimas – Premium plane.</p>
+          <p className="hint">AI įgarsinimas – Premium plane.</p>
         ) : (
           <>
             <div className="field"><label>Ką balsas pasakys per šį kadrą</label>
@@ -147,9 +148,9 @@ export default function ClipSound({ id, clip, opts, user, globalMusic, onClose, 
           {cur.kind && <button className="btn ghost danger small" disabled={busy} onClick={() => save("none")}>Pašalinti garsą</button>}
           <span className="spacer" />
           {kind === "voice" && saved && saved.text === text.trim() && saved.voice === voice
-            ? <button className="btn gold" disabled={busy} onClick={() => save("voice", true)}>{busy ? "Saugoma…" : "✓ Tinka – uždaryti"}</button>
+            ? <button className="btn gold" disabled={busy} onClick={() => save("voice", true)}>{busy ? "Saugoma…" : "Tinka – uždaryti"}</button>
             : <button className="btn gold" disabled={busy || (kind === "voice" && (!aiOk || !text.trim())) || (kind === "music" && !track) || (kind === "file" && !own)}
-                      onClick={() => save()}>{busy ? (kind === "voice" ? "Kuriamas balsas…" : "Saugoma…") : kind === "voice" ? "🎙 Sukurti įgarsinimą" : "Išsaugoti"}</button>}
+                      onClick={() => save()}>{busy ? (kind === "voice" ? "Kuriamas balsas…" : "Saugoma…") : kind === "voice" ? "Sukurti įgarsinimą" : "Išsaugoti"}</button>}
         </div>
       </div>
     </div>

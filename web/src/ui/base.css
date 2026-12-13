@@ -1,0 +1,50 @@
+/* Pagrindas: atstatymas, tipografija, prieinamumas. Tik žetonai iš tokens.css. */
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  line-height: var(--lh);
+  color: var(--text-1);
+  background: var(--bg-0);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+a { color: var(--accent-text); text-underline-offset: 2px; }
+img, video { display: block; max-width: 100%; }
+h1, h2, h3, h4 { margin: 0; font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+h1 { font-size: var(--fs-2xl); letter-spacing: -.02em; }
+h2 { font-size: var(--fs-xl); letter-spacing: -.01em; }
+h3 { font-size: var(--fs-lg); }
+h4 { font-size: var(--fs-md); }
+p { margin: 0 0 var(--sp-2); }
+::selection { background: var(--accent-soft-hover); }
+
+/* Klaviatūros fokusas – visada matomas, pelės paspaudimui – ne */
+:focus { outline: none; }
+:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* Plonos slinkties juostos */
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: var(--r-full); border: 3px solid transparent; background-clip: padding-box; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Pagalbinės klasės (naudojamos daugelyje komponentų) */
+.row { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.hint { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh); }
+.kicker { font-size: var(--fs-xs); font-weight: var(--fw-semibold); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.serif { font-family: var(--font); }   /* ankstesnis serif – dabar vienas šriftas */
+.goldtext { color: var(--accent-text); }
+.error { color: var(--danger); font-size: var(--fs-sm); margin: var(--sp-2) 0; }
+.plain-list { margin: 0; padding-left: var(--sp-4); }
+.plain-list li { margin: var(--sp-1) 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0ms !important; scroll-behavior: auto !important; }
+}
+

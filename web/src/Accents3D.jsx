@@ -1,10 +1,11 @@
 import React, { useRef, useState } from "react";
+import { X } from "lucide-react";
 import { api, fileUrl, waitJob } from "./api.js";
 
 // ✨ 3D akcentai: pasiūlymai pagal klipo turinį (žodis / detalė / rezultatas), peržiūra vienu paspaudimu,
 // kitas variantas, vietos, dydžio, spalvos, pradžios ir trukmės keitimas.
 
-const CAT_LABEL = { word: "🔠 Pabrėžtas žodis", detail: "➡️ Rodoma detalė", reveal: "💥 Rezultatas" };
+const CAT_LABEL = { word: "Pabrėžtas žodis", detail: "Rodoma detalė", reveal: "Rezultatas" };
 const ANCHOR = { arrow3d: 0.5, ring3d: 0.15, card3d: 0.12, glass3d: 0.35, flip3d: 0.12, blocks3d: 0.1, word3d: 0.06,
   maskword: 0.13, blinds3d: 0.5 };
 
@@ -100,9 +101,9 @@ export function AccentEditor({ id, item, acc, previewSrc, onSave, onCancel, setE
       )}
       <div className="row" style={{ gap: 6, marginTop: 10, flexWrap: "wrap" }}>
         <button type="button" className="btn small accent" disabled={!!busy} onClick={preview}>
-          {busy ? `Ruošiama… ${Math.round((busy.progress || 0) * 100)}%` : "👁 Peržiūrėti"}</button>
-        <button type="button" className="btn small" onClick={() => upd(nextVariant(it, acc))}>🔄 Kitas variantas</button>
-        <button type="button" className="btn small gold" onClick={() => onSave(it)}>✓ Išsaugoti</button>
+          {busy ? `Ruošiama… ${Math.round((busy.progress || 0) * 100)}%` : "Peržiūrėti"}</button>
+        <button type="button" className="btn small" onClick={() => upd(nextVariant(it, acc))}>Kitas variantas</button>
+        <button type="button" className="btn small gold" onClick={() => onSave(it)}>Išsaugoti</button>
         <button type="button" className="btn small ghost" onClick={onCancel}>Atšaukti</button>
       </div>
       {prev && (
@@ -154,17 +155,17 @@ export default function Accents3D({ id, opts, s, set, hasPreview, previewSrc, se
 
   return (
     <div className="section card">
-      <h3 style={{ marginTop: 0 }}>✨ 3D akcentai</h3>
+      <h3 style={{ marginTop: 0 }}>3D akcentai</h3>
       <div className="hint" style={{ marginBottom: 8 }}>
         Studija pažiūri į jūsų klipą ir pasiūlo tūrinių elementų tiksliai tuo metu, kai jie prasmingi:
         pabrėžtas žodis ar skaičius iškyla iš titrų, rodyklė, žiedas ar kortelė pasiekia rodomą detalę, o rezultatas
         atsiskleidžia kadrui keičiantis. Veidai, titrai ir veiksmas lieka matomi.
       </div>
       {!hasPreview ? (
-        <p className="hint">Pirmiausia sukurkite peržiūrą (▶ Peržiūra) – akcentai parenkami pagal sumontuotą video.</p>
+        <p className="hint">Pirmiausia sukurkite peržiūrą (Peržiūra) – akcentai parenkami pagal sumontuotą video.</p>
       ) : (
         <button type="button" className="btn accent" disabled={!!busy} onClick={suggest}>
-          {busy ? `${busy.message || "Ieškau…"} ${Math.round((busy.progress || 0) * 100)}%` : sugs ? "🔄 Pasiūlyti iš naujo" : "✨ Pasiūlyti 3D akcentus"}
+          {busy ? `${busy.message || "Ieškau…"} ${Math.round((busy.progress || 0) * 100)}%` : sugs ? "Pasiūlyti iš naujo" : "Pasiūlyti 3D akcentus"}
         </button>
       )}
       {sugs && sugs.length === 0 && <p className="hint">Tinkamų vietų nerasta – efektą galite pridėti ir patys žemiau.</p>}
@@ -185,13 +186,13 @@ export default function Accents3D({ id, opts, s, set, hasPreview, previewSrc, se
           ) : (
             <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
               <button type="button" className="btn small accent" disabled={!!(pv[sg.id] || {}).busy} onClick={() => preview(sg)}>
-                {(pv[sg.id] || {}).busy ? `Ruošiama… ${Math.round(((pv[sg.id].busy || {}).progress || 0) * 100)}%` : "👁 Peržiūrėti ant klipo"}</button>
+                {(pv[sg.id] || {}).busy ? `Ruošiama… ${Math.round(((pv[sg.id].busy || {}).progress || 0) * 100)}%` : "Peržiūrėti ant klipo"}</button>
               {(sg.variants || []).length > 1 && (
-                <button type="button" className="btn small" onClick={() => replace(sg, nextVariant(sg, acc))}>🔄 Kitas variantas</button>
+                <button type="button" className="btn small" onClick={() => replace(sg, nextVariant(sg, acc))}>Kitas variantas</button>
               )}
-              <button type="button" className="btn small" onClick={() => setEditing(sg.id)}>✎ Keisti</button>
-              <button type="button" className="btn small gold" onClick={() => apply(sg)}>✓ Pritaikyti</button>
-              <button type="button" className="btn small ghost" onClick={() => setSugs(x => x.filter(y => y.id !== sg.id))}>✕</button>
+              <button type="button" className="btn small" onClick={() => setEditing(sg.id)}>Keisti</button>
+              <button type="button" className="btn small gold" onClick={() => apply(sg)}>Pritaikyti</button>
+              <button type="button" className="btn small ghost" onClick={() => setSugs(x => x.filter(y => y.id !== sg.id))} aria-label="Atmesti pasiūlymą"><X size={16} aria-hidden /></button>
             </div>
           )}
           {(pv[sg.id] || {}).res && editing !== sg.id && (
