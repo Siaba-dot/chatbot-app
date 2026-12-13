@@ -47,6 +47,8 @@
 /* ---------- Įrankių juosta (kairė) ---------- */
 .s-rail { grid-area: rail; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: var(--sp-2) var(--sp-1);
   overflow-y: auto; overflow-x: hidden; background: var(--bg-1); border-right: 1px solid var(--border); }
+/* kai visi įrankiai telpa, juosta neslenka – tada patarimai dešinėje nenukerpami */
+@media (min-height: 712px) { .s-rail { overflow: visible; } }
 .rail-sep { height: 1px; margin: var(--sp-1) var(--sp-2); background: var(--border); flex: none; }
 .rail-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); flex: none;
   width: 100%; min-height: 54px; padding: 6px 2px; border: 0; border-radius: var(--r-md); background: transparent;
