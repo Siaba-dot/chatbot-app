@@ -586,3 +586,97 @@ video:fullscreen, video:-webkit-full-screen, .screen video:fullscreen { object-f
   .cover-img { width: 50%; margin: 0 auto; }
   .cover-side .chips { flex-wrap: wrap; overflow: visible; }  /* visi viršelio pasirinkimai matomi iškart */
 }
+
+/* ---------- 2026-12 ramesnis dizainas ----------
+   Mažiau rėmelių, šešėlių ir švytėjimo; blankesnė mėlyna; didesni tekstai ir daugiau oro.
+   Gintaras – tik pagrindiniams veiksmams ir pasirinkimo žymai. Mygtukai – trys lygiai:
+   .btn.gold (pagrindinis), .btn (antrinis), .btn.ghost (tylus). */
+:root {
+  --ink: #0F141C; --ink-2: #161C26; --panel: #19202B; --panel-2: #222A37;
+  --line: rgba(255, 255, 255, .08); --muted: #A9B3C1; --radius: 14px;
+}
+body { font-size: 16px; line-height: 1.5; background: var(--ink); }
+
+/* viršutinės juostos ir prilipę skydeliai – be ryškios mėlynos */
+.topbar, .site-nav, .mobile-actions { background: rgba(15, 20, 28, .92); }
+.tabs, .tool-nav { background: rgba(15, 20, 28, .96); }
+
+/* mygtukai: vienodas aukštis, kampai ir šriftas */
+.btn { border: none; background: var(--panel-2); border-radius: 10px; padding: 11px 18px; font-weight: 600; font-size: 15px; }
+.btn:hover { filter: none; background: #2A3342; }
+.btn.small { padding: 8px 12px; font-size: 14px; border-radius: 10px; }
+.btn.gold { background: var(--amber); color: #1C1004; box-shadow: none; text-transform: none; letter-spacing: 0; }
+.btn.gold:hover { background: #EDA843; }
+.btn.gold:disabled { filter: none; opacity: .45; }
+.btn.ghost { background: transparent; }
+.btn.ghost:hover { background: rgba(255, 255, 255, .06); }
+.btn.accent { border: none; background: var(--panel-2); color: var(--honey); }
+.btn.accent:hover { background: #2A3342; }
+.btn.danger { color: var(--danger); }
+
+/* kortelės ir sąrašai – fonas vietoj rėmelio, be stiklo efekto */
+.card { background: var(--panel); border: none; backdrop-filter: none; padding: 22px; }
+.proj, .clip, .fmt, .user, .logo-item, .ai-kind, .story, .music-pick, .caption, .publish,
+.cover-picker, .ofx-editor, .stats-tiles .stat, .fx3d-tile { border: none; background: var(--panel); }
+.ai-kind.on { box-shadow: inset 3px 0 0 var(--amber); }
+.proj:hover { transform: none; background: var(--panel-2); }
+.proj.new { border: 1px dashed rgba(255, 255, 255, .16); background: transparent; }
+.proj.new div { color: var(--text); }
+.drop { border: 1px dashed rgba(255, 255, 255, .18); background: transparent; }
+.drop.over { background: rgba(227, 155, 46, .08); border-color: var(--amber); }
+.input, textarea.input, select.input { background: var(--ink-2); border-color: rgba(255, 255, 255, .1); border-radius: 10px; }
+.pill { border: none; }
+
+/* be švytėjimo ir sunkių šešėlių */
+.login-box .logo, .hero .logo { filter: none; }
+.plan.best { box-shadow: none; border: 1px solid var(--amber); }
+.tile .img { box-shadow: none; background: var(--panel); }
+.tile.on .img { border-color: var(--amber); box-shadow: none; }
+.tile .tick { background: var(--amber); }
+.step.now, .trim-subs .input.now { box-shadow: none; }
+.toast { border: none; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
+
+/* darbo eigos žingsniai – tylūs, išsiskiria tik dabartinis */
+.step { border: none; background: transparent; padding: 8px 0; font-size: 14px; border-top: 2px solid var(--line); border-radius: 0; }
+.step b { font-size: 14.5px; }
+.step.done { border-top-color: rgba(123, 216, 143, .5); }
+.step.now { border-top-color: var(--amber); }
+
+/* įrankių grupės ir skirtukai */
+.tool-nav .group { border: none; background: transparent; font-size: 15px; }
+.tool-nav .group:hover { background: rgba(255, 255, 255, .04); }
+.tool-nav .group.on { background: var(--panel-2); border: none; }
+.tab { font-size: 15px; }
+
+/* pasirinkimo mygtukai – neutralūs, gintaras tik pažymėtam */
+.chip { border-color: rgba(255, 255, 255, .14); font-size: 14px; padding: 7px 14px; }
+.chip.on { background: rgba(227, 155, 46, .16); border-color: transparent; color: var(--honey); }
+.music-row.on { outline: none; }
+.dir-msg.user { border: none; background: rgba(227, 155, 46, .14); }
+.dir-msg.assistant { border: none; background: var(--panel); }
+.dir-prop { border: 1px solid var(--line); }
+
+/* didesni smulkūs tekstai */
+.hint, .field label, .switch .txt span, .clip .info span, .proj .meta span, .tile .name,
+.user .info span, .stats-tiles .stat span, .progress .msg { font-size: 14px; }
+.proj .meta b { font-size: 14px; }
+.section h3 { font-size: 17px; margin-bottom: 6px; }
+
+/* daugiau laisvos erdvės */
+.section { margin-bottom: 34px; }
+.switch { padding: 14px 0; }
+.clips, .lines { gap: 10px; }
+.tiles { gap: 16px 12px; }
+.editor { gap: 28px; padding-top: 22px; }
+
+/* centrinis peržiūros langas – didesnis, plonas neutralus rėmas */
+.phone { background: #1E2530; box-shadow: none; padding: 8px; }
+@media (min-width: 1280px) {
+  .editor { grid-template-columns: minmax(0, 1fr) 400px minmax(0, 1fr); gap: 36px; }
+  .editor .stage .phone { max-width: 380px; }
+  .stage-actions, .progress { max-width: 380px; }
+}
+@media (min-width: 901px) {
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .step { min-width: 0; }
+}
