@@ -8,19 +8,19 @@ const room = (id, label) => ({ id, label, kind: "image", src: `${BASE}background
 
 export const BACKGROUNDS = [
   { id: "none", label: "Be keitimo", kind: "none" },
-  { id: "blur", label: "🌫 Sulieti foną", kind: "blur" },
+  { id: "blur", label: "Sulieti foną", kind: "blur" },
   solid("white", "Balta", "#F7F5F2"),
   solid("grey", "Šviesiai pilka", "#E4E4E2"),
   solid("sand", "Smėlio", "#EDE2D2"),
   solid("powder", "Pudrinė", "#F1DFD9"),
   solid("sky", "Šviesiai mėlyna", "#DCE6EF"),
   solid("mint", "Mėtinė", "#DDEAE2"),
-  room("sviesus_kambarys", "☀️ Šviesus kambarys"),
-  room("jauki_svetaine", "🛋 Jauki svetainė"),
-  room("studija", "💼 Studija"),
-  room("grozio_salonas", "💅 Grožio salonas"),
-  room("kavine", "☕ Kavinė"),
-  { id: "own", label: "📷 Sava nuotrauka", kind: "own" },
+  room("sviesus_kambarys", "Šviesus kambarys"),
+  room("jauki_svetaine", "Jauki svetainė"),
+  room("studija", "Studija"),
+  room("grozio_salonas", "Grožio salonas"),
+  room("kavine", "Kavinė"),
+  { id: "own", label: "Sava nuotrauka", kind: "own" },
 ];
 
 export const findBackground = id => BACKGROUNDS.find(b => b.id === id) || BACKGROUNDS[0];
