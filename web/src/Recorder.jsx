@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Pause, Play, Rabbit, Turtle } from "lucide-react";
+import { CameraOff, ChevronDown, ChevronUp, Pause, Play, Rabbit, Turtle } from "lucide-react";
+import { DARK, IS_MOBILE, blackHint, frameBrightness, listCameras, videoConstraints } from "./camera.js";
 import { BACKGROUNDS, PREFER_CPU, createBackgroundRenderer, findBackground, shrinkPhoto } from "./background.js";
 
 // Filmavimas naršyklėje (kompiuterio ar telefono kamera) su sufleriu.
@@ -86,6 +87,9 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   const [stage, setStage] = useState("setup");       // setup | live | rec | review
   const [script, setScript] = useState(() => load("script_" + projectId, ""));
   const [facing, setFacing] = useState("user");
+  const [cams, setCams] = useState([]);                              // kompiuterio kameros (pasirinkimui)
+  const [camId, setCamId] = useState(() => load("recCam", ""));      // pasirinkta kamera (įsimenama)
+  const [camWarn, setCamWarn] = useState("");                        // kamera siunčia juodą vaizdą
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [secs, setSecs] = useState(0);
@@ -121,6 +125,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   const bgWatch = useRef(null);
   const bgReady = useRef(false);
   const bgGen = useRef(0);    // nauja fono keitiklio karta – pavėlavęs senas paruošimas atmetamas
+  const darkCheck = useRef(null);  // juodo vaizdo tikrinimas įjungus kamerą
   const st = useRef({ rate, paused });
   st.current = { rate, paused };
 
@@ -231,6 +236,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
   }
 
   function stopAll() {
+    clearTimeout(darkCheck.current);
     stopCrop();
     stopBg();
     run.current = false;
@@ -264,8 +270,37 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
     } catch { /* garso juostelė neprivaloma */ }
   }
 
-  async function openCamera(face = facing) {
+  async function getStream(face, deviceId, small) {
+    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    // įprastas (platus) kameros režimas – be priverstinio 9:16, kad telefonas nenukirptų ir nepriartintų
+    try {
+      return await navigator.mediaDevices.getUserMedia({ video: videoConstraints({ face, deviceId, exact: !!deviceId, small }), audio });
+    } catch (e) {
+      if (!deviceId || (e && (e.name === "NotAllowedError" || e.name === "SecurityError"))) throw e;
+      return navigator.mediaDevices.getUserMedia({ video: videoConstraints({ face, small }), audio });  // kamera dingo
+    }
+  }
+
+  // Kai kurie kompiuteriai (dažniausiai Windows) duoda kamerą, bet jos vaizdas juodas: uždengtas objektyvas,
+  // kamerą užėmė kita programa arba parinkta ne ta kamera (pvz. infraraudonoji „Windows Hello“).
+  // Pirmą kartą bandoma dar kartą mažesne raiška, paskui parodomas aiškus patarimas.
+  function watchDark(cam, tries = 0) {
+    clearTimeout(darkCheck.current);
+    darkCheck.current = setTimeout(() => {
+      if (!stream.current) return;
+      const b = frameBrightness(video.current);
+      if (b > DARK) { setCamWarn(""); return; }
+      if (tries < 1 && b < 0) { watchDark(cam, tries + 1); return; }  // pirmas kadras dar ateina
+      const recording = recorder.current && recorder.current.state !== "inactive";
+      if (!cam.small && !recording) { openCamera(cam.face, cam.deviceId, true); return; }
+      setCamWarn(blackHint(cam.many));
+      watchDark(cam, tries + 1);  // tikrinama toliau – atidengus objektyvą patarimas dingsta
+    }, 2500);
+  }
+
+  async function openCamera(face = facing, deviceId = IS_MOBILE ? "" : camId, small = false) {
     setErr("");
+    setCamWarn("");
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
       setErr("Ši naršyklė neleidžia filmuoti. Atidarykite svetainę naujausioje Chrome, Edge arba Safari " +
              "(ne per Messenger ar Facebook) arba nufilmuokite telefonu ir įkelkite video.");
@@ -274,11 +309,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
     stopAll();
     setMsg("Laukiu leidimo naudoti kamerą ir mikrofoną…");
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({
-        // įprastas (platus) kameros režimas – be priverstinio 9:16, kad telefonas nenukirptų ir nepriartintų
-        video: { facingMode: face, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
+      stream.current = await getStream(face, deviceId, small);
     } catch (e) {
       const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
       setErr(denied
@@ -294,6 +325,11 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
       : "Mikrofonas nerastas – video bus be garso.");
     setTimeout(attach, 0);
     startMeter(stream.current);
+    const track = stream.current.getVideoTracks()[0];
+    const used = (track && track.getSettings && track.getSettings().deviceId) || deviceId;
+    const list = IS_MOBILE ? [] : await listCameras();
+    if (!IS_MOBILE) { setCamId(used || ""); setCams(list); }
+    watchDark({ face, deviceId: used, small, many: list.length > 1 });
     off.current = 0;
     render();
   }
@@ -401,10 +437,15 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
-  function flip() {
+  function flip() {  // telefone – priekinė / galinė kamera
     const f = facing === "user" ? "environment" : "user";
     setFacing(f);
     openCamera(f);
+  }
+  function pickCamera(id) {  // kompiuteryje – konkreti kamera iš sąrašo
+    setCamId(id);
+    save("recCam", id);
+    openCamera(facing, id);
   }
 
   const mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
@@ -500,6 +541,15 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
         {(stage === "live" || stage === "rec") && (
           <div className="bar" style={{ height: 6, margin: "8px 0" }}><i ref={meter} style={{ width: 0, transition: "none" }} /></div>
         )}
+        {!IS_MOBILE && cams.length > 1 && stage === "live" && (
+          <label className="field rec-cam">
+            <span className="hint">Kamera</span>
+            <select className="input" value={camId} onChange={e => pickCamera(e.target.value)} aria-label="Kamera">
+              {cams.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          </label>
+        )}
+        {camWarn && stage !== "review" && <div className="alert rec-warn" role="alert"><CameraOff aria-hidden /><span className="msg">{camWarn}</span></div>}
         {msg && <div className="hint" style={{ margin: "6px 0" }}>{msg}</div>}
         {err && <div className="error">{err}</div>}
 
@@ -507,7 +557,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
           {stage === "live" && (
             <>
               <button className="btn" onClick={() => setEditing(e => !e)}>{editing ? "Tekstas" : "Tekstas / įklijuoti"}</button>
-              <button className="btn" onClick={flip}>Kita kamera</button>
+              {IS_MOBILE && <button className="btn" onClick={flip}>Kita kamera</button>}
               <span className="spacer" />
               <button className="btn gold" onClick={() => { setEditing(false); startRec(); }}>● Pradėti filmuoti</button>
             </>

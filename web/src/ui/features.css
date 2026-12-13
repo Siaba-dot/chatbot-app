@@ -214,6 +214,11 @@
 /* per visą ekraną – visada visas kadras */
 video:fullscreen, video:-webkit-full-screen { object-fit: contain; background: #000; }
 
+/* Filmavimas: kameros pasirinkimas (kompiuteryje) ir įspėjimas apie juodą vaizdą */
+.rec-cam { flex-direction: row; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0 0; }
+.rec-cam .input { flex: 1; min-width: 0; }
+.rec-warn { margin: var(--sp-2) 0; }
+
 /* 🔗 vidIQ */
 .vidiq-box { margin: var(--sp-3) 0; padding: var(--sp-3); border-radius: var(--r-md); background: var(--bg-2); }
 .vidiq-item { margin-top: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-md); background: var(--bg-1);
