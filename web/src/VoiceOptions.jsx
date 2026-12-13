@@ -5,7 +5,7 @@ export default function VoiceOptions({ opts, google, openai }) {
   return (
     <>
       {google && (
-        <optgroup label="🇱🇹 Google – natūralus lietuviškas tarimas">
+        <optgroup label="Google – natūralus lietuviškas tarimas">
           {Object.entries(opts.gemini_voices || {}).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </optgroup>
       )}

@@ -49,7 +49,7 @@ export default function CoverPicker({ id, final, onSaved, setError, setToast }) 
         text: mode === "hook" ? null : mode === "none" ? "" : text } });
       setSt(r.cover);
       onSaved(r.project);
-      setToast("Viršelis atnaujintas visuose formatuose 🖼");
+      setToast("Viršelis atnaujintas visuose formatuose");
     } catch (err) { setError(err.message); }
     setBusy(false);
   }
@@ -64,10 +64,10 @@ export default function CoverPicker({ id, final, onSaved, setError, setToast }) 
       <div className="cover-img"><img src={preview} alt="Viršelio kadras" /></div>
       <div className="cover-side">
         <div className="chips">
-          <button type="button" className={"chip" + (src === "frame" ? " on" : "")} onClick={() => setSrc("frame")}>🎬 Kadras iš video</button>
+          <button type="button" className={"chip" + (src === "frame" ? " on" : "")} onClick={() => setSrc("frame")}>Kadras iš video</button>
           <button type="button" className="chip" disabled={busy} onClick={() => fileRef.current && fileRef.current.click()}>
-            📷 {st.has_photo ? "Kita nuotrauka" : "Įkelti nuotrauką"}</button>
-          {st.has_photo && <button type="button" className={"chip" + (src === "photo" ? " on" : "")} onClick={() => setSrc("photo")}>🖼 Mano nuotrauka</button>}
+            {st.has_photo ? "Kita nuotrauka" : "Įkelti nuotrauką"}</button>
+          {st.has_photo && <button type="button" className={"chip" + (src === "photo" ? " on" : "")} onClick={() => setSrc("photo")}>Mano nuotrauka</button>}
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickPhoto} />
         </div>
         {src === "frame" && (
@@ -84,12 +84,12 @@ export default function CoverPicker({ id, final, onSaved, setError, setToast }) 
             <button type="button" className={"chip" + (mode === "own" ? " on" : "")} onClick={() => setMode("own")}>Kitas tekstas</button>
             <button type="button" className={"chip" + (mode === "none" ? " on" : "")} onClick={() => setMode("none")}>Be teksto</button>
           </div>
-          {mode === "hook" && <div className="hint">{st.hook ? `„${st.hook}“` : "Kabliukas dar neįrašytas (✍️ Tekstai)."}</div>}
+          {mode === "hook" && <div className="hint">{st.hook ? `„${st.hook}“` : "Kabliukas dar neįrašytas (Tekstai)."}</div>}
           {mode === "own" && <input className="input" value={text} maxLength={80} placeholder="Pvz.: 3 klaidos, kurias daro visi"
                                     onChange={e => setText(e.target.value)} />}
         </div>
         <button className="btn accent" disabled={busy || (mode === "own" && !text.trim())} onClick={save}>
-          {busy ? "Kuriama…" : "💾 Išsaugoti viršelį"}</button>
+          {busy ? "Kuriama…" : "Išsaugoti viršelį"}</button>
         <div className="hint">Viršelis pasikeis visuose formatuose ir ZIP. Perkūrus video jūsų pasirinkimas išliks.</div>
       </div>
     </div>

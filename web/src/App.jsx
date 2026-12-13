@@ -7,6 +7,7 @@ import Admin from "./Admin.jsx";
 import Reset from "./Reset.jsx";
 import { Terms, Privacy, Refund } from "./Legal.jsx";
 import Landing, { Pricing } from "./Landing.jsx";
+import UserMenu, { planNumbers } from "./ui/UserMenu.jsx";
 
 // Paprastas maršrutizavimas per # (veikia be serverio nustatymų): #/ – projektai, #/p/<id> – redaktorius
 function useRoute() {
@@ -58,31 +59,22 @@ export default function App() {
   if (route.page === "login" || route.page === "register") { window.location.hash = ""; return null; }
 
   const logout = () => { setToken(""); setUser(null); window.location.hash = ""; };
+  if (route.page === "editor") return <Editor key={route.id} id={route.id} user={user} onLogout={logout} />;
   return (
     <>
       <header className="topbar">
-        <div className="brand" onClick={() => (window.location.hash = "")}>
+        <a className="brand" href="#/" aria-label="Mano projektai">
           <img src="/logo.svg" alt="" />
-          <b>Reels montavimo studija</b>
-        </div>
-        {route.page !== "projects" && (
-          <button className="btn small nav-back" onClick={() => (window.location.hash = "")}>← Mano projektai</button>
-        )}
-        {user.plan === "admin" && route.page !== "admin" && (
-          <button className="btn small nav-back" onClick={() => (window.location.hash = "#/admin")}>👑 Klientai</button>
-        )}
+          <b>Reels studija</b>
+        </a>
         <div className="spacer" />
-        <div className="who">
-          <b>{user.name}</b>
-          {user.plan_title}{user.minutes_left != null && user.plan === "premium" ? ` · liko ${Math.floor(user.minutes_left)} min.` : ""}
-          {user.ai_clips_left != null && user.plan !== "basic" ? ` · AI kadrų ${user.ai_clips_left}` : ""}
+        <div className="plan-meter hide-compact">
+          {planNumbers(user).map(([I, t, d]) => <span key={d} title={d}><I aria-hidden />{t}</span>)}
         </div>
-        <button className="btn small ghost" onClick={logout}>Atsijungti</button>
+        <UserMenu user={user} onLogout={logout} />
       </header>
       {route.page === "admin" && user.plan === "admin"
         ? <Admin me={user} />
-        : route.page === "editor"
-        ? <Editor key={route.id} id={route.id} user={user} />
         : <Projects user={user} onUserChange={() => api("/me").then(setUser)} />}
     </>
   );

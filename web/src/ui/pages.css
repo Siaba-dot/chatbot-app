@@ -1,0 +1,127 @@
+/* ==========================================================================
+   Puslapiai už studijos ribų: programos juosta, projektai, prisijungimas,
+   viešas pristatymas, taisyklės, administravimas. Tik žetonai.
+   ========================================================================== */
+
+/* ---------- Programos juosta (projektai, administravimas) ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: var(--z-sticky);
+  display: flex; align-items: center; gap: var(--sp-3); height: var(--bar-h); padding: 0 var(--sp-4);
+  background: var(--bg-1); border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: var(--sp-2); padding: 0; border: 0; background: none; cursor: pointer; text-decoration: none; color: var(--text-1); }
+.brand img { width: 28px; height: 28px; }
+.brand b { font-size: var(--fs-md); font-weight: var(--fw-semibold); letter-spacing: -.01em; }
+.who { position: relative; }
+.avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--bg-3); color: var(--text-1); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.avatar:hover { background: var(--border-strong); }
+.who .menu { right: 0; top: calc(100% + 6px); }
+.plan-meter { display: flex; gap: var(--sp-3); align-items: center; font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.plan-meter span { display: inline-flex; align-items: center; gap: 4px; }
+.plan-meter svg { width: 14px; height: 14px; color: var(--text-3); }
+
+/* ---------- Puslapio talpykla ---------- */
+.page { max-width: 1200px; margin: 0 auto; padding: var(--sp-6) var(--sp-5) var(--sp-8); }
+.page-head { display: flex; align-items: flex-end; gap: var(--sp-4); margin-bottom: var(--sp-5); flex-wrap: wrap; }
+.page-head h2 { font-size: var(--fs-xl); }
+.page-head .hint { margin-top: var(--sp-1); }
+.page h2 { font-size: var(--fs-xl); margin: 0 0 var(--sp-1); }
+
+/* ---------- Projektų sąrašas ---------- */
+.grid-projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: var(--sp-4); }
+.proj { position: relative; overflow: hidden; border-radius: var(--r-lg); background: var(--bg-1); border: 1px solid var(--border); cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease); text-align: left; padding: 0; color: inherit; }
+.proj:hover { border-color: var(--border-strong); background: var(--bg-2); }
+.proj:focus-visible { box-shadow: var(--focus-ring); }
+.proj .thumb { display: grid; place-items: center; aspect-ratio: 4 / 5; background: var(--bg-0) center 30% / cover no-repeat; color: var(--text-3); }
+.proj .thumb svg { width: 28px; height: 28px; }
+.proj .meta { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3); }
+.proj .meta > div { flex: 1; min-width: 0; }
+.proj .meta b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.proj .meta span { font-size: var(--fs-xs); color: var(--text-2); }
+.proj .actions { position: absolute; top: var(--sp-2); right: var(--sp-2); display: flex; gap: 2px; padding: 2px; border-radius: var(--r-md);
+  background: rgba(12, 13, 16, .82); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+.proj:hover .actions, .proj:focus-within .actions { opacity: 1; }
+@media (hover: none) { .proj .actions { opacity: 1; } }
+.badge { position: absolute; top: var(--sp-2); left: var(--sp-2); background: rgba(12, 13, 16, .82); }
+@media (max-width: 600px) {
+  .page { padding: var(--sp-4) var(--sp-4) var(--sp-7); }
+  .grid-projects { grid-template-columns: repeat(2, 1fr); gap: var(--sp-3); }
+}
+
+/* ---------- Prisijungimas ---------- */
+.login { display: grid; place-items: center; min-height: 100%; padding: var(--sp-6) var(--sp-4); }
+.login-box { width: 100%; max-width: 400px; text-align: center; }
+.login-box .logo { width: 56px; margin: 0 auto var(--sp-3); }
+.login-box h1 { margin: var(--sp-2) 0 var(--sp-1); font-size: 26px; }
+.login-box .quote { margin-bottom: var(--sp-5); color: var(--text-2); }
+.login-box form { text-align: left; }
+.consent { display: flex; gap: var(--sp-2); align-items: flex-start; margin: var(--sp-1) 0 var(--sp-3); font-size: var(--fs-sm); cursor: pointer; }
+.consent input { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+
+/* ---------- Taisyklės ---------- */
+.legal .card { line-height: 1.65; }
+.legal h3 { margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-lg); }
+.legal ul { padding-left: var(--sp-5); }
+
+/* ---------- Administravimas ---------- */
+.users { display: flex; flex-direction: column; gap: var(--sp-2); }
+.user { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border-radius: var(--r-md); background: var(--bg-1); border: 1px solid var(--border); }
+.user.off { opacity: .55; }
+.user .info { flex: 1; min-width: 180px; }
+.user .info b { display: block; }
+.user .info span { font-size: var(--fs-sm); color: var(--text-2); }
+.user .use { display: flex; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* ---------- Viešas pristatymo puslapis ---------- */
+.site { min-height: 100%; }
+.site-nav { position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: var(--sp-4); height: 60px; padding: 0 var(--sp-5);
+  background: rgba(12, 13, 16, .88); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+.site-nav .brand img { width: 28px; }
+.site-nav nav { display: flex; gap: var(--sp-5); margin-left: var(--sp-3); }
+.site-nav nav a { color: var(--text-2); font-size: var(--fs-sm); text-decoration: none; transition: color var(--dur-fast) var(--ease); }
+.site-nav nav a:hover { color: var(--text-1); }
+.site section { max-width: 1080px; margin: 0 auto; padding: var(--sp-7) var(--sp-4) var(--sp-2); }
+.site section h2 { margin: 0 0 var(--sp-5); font-size: 28px; text-align: center; letter-spacing: -.02em; }
+.site .center { text-align: center; }
+.hero { padding-top: var(--sp-8); text-align: center; }
+.hero .logo { width: 64px; margin: 0 auto var(--sp-3); }
+.hero h1 { margin: var(--sp-3) 0 var(--sp-4); font-size: clamp(32px, 5.5vw, 56px); line-height: 1.08; letter-spacing: -.03em; }
+.hero .lead { max-width: 620px; margin: 0 auto var(--sp-5); font-size: 18px; color: var(--text-2); }
+.hero .quote { margin-top: var(--sp-6); color: var(--text-3); font-style: italic; }
+.steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
+.features { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-3); }
+.steps3 .card, .features .card { margin: 0; }
+.steps3 .big, .features .big { display: block; margin-bottom: var(--sp-2); font-size: 22px; }
+.steps3 p, .features p { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); color: var(--text-2); }
+.plans { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); max-width: 820px; margin: 0 auto; }
+.plan { display: flex; flex-direction: column; margin: 0; }
+.plan.best { border-color: var(--accent); }
+.plan .price { margin: var(--sp-2) 0 var(--sp-1); font-size: 32px; font-weight: var(--fw-semibold); letter-spacing: -.02em; }
+.plan .price span { font-size: var(--fs-md); font-weight: var(--fw-regular); color: var(--text-2); }
+.plan ul { flex: 1; margin: var(--sp-4) 0 var(--sp-5); padding-left: 0; list-style: none; }
+.plan li { position: relative; padding: 6px 0 6px var(--sp-5); font-size: var(--fs-md); }
+.plan li::before { content: ""; position: absolute; left: 2px; top: 12px; width: 10px; height: 6px; border-left: 2px solid var(--success); border-bottom: 2px solid var(--success); transform: rotate(-45deg); }
+.plan li.no { color: var(--text-3); }
+.plan li.no::before { top: 15px; height: 0; border-left: 0; transform: none; border-bottom-color: var(--text-3); }
+.faq { display: grid; gap: var(--sp-2); max-width: 760px; margin: 0 auto; }
+.faq .card { margin: 0; cursor: pointer; }
+.faq .card p { margin: var(--sp-2) 0 0; color: var(--text-2); }
+.site-foot { display: grid; gap: var(--sp-2); max-width: 1080px; margin: var(--sp-7) auto 0; padding: var(--sp-5) var(--sp-4) var(--sp-6);
+  border-top: 1px solid var(--border); font-size: var(--fs-sm); color: var(--text-2); }
+.page .site-foot { max-width: none; margin-top: var(--sp-7); padding-left: 0; padding-right: 0; }
+.site-foot .links { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); }
+.site-foot .links a { color: var(--text-2); }
+.site-foot .links a:hover { color: var(--text-1); }
+@media (max-width: 900px) {
+  .features { grid-template-columns: 1fr 1fr; }
+  .steps3, .plans { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .site-nav { padding: 0 var(--sp-4); }
+  .site-nav nav, .site-nav .hide-sm { display: none; }
+  .features { grid-template-columns: 1fr; }
+  .hero .lead { font-size: var(--fs-lg); }
+  .site section { padding-top: var(--sp-6); }
+}

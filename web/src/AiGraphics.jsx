@@ -16,7 +16,7 @@ export default function AiGraphics({ opts, s, set, setAnim }) {
   const toggle = k => set({ gfx_kinds: s.gfx_kinds.includes(k) ? s.gfx_kinds.filter(x => x !== k) : [...s.gfx_kinds, k] });
   return (
     <div className="section card">
-      <h3 style={{ marginTop: 0 }}>🤖 DI ir automatizavimas</h3>
+      <h3 style={{ marginTop: 0 }}>DI ir automatizavimas</h3>
       <div className="hint">Grafika atsiranda tada, kai apie tai kalbate. Šablonai „DI technologijos“ ir
         „Automatizavimas“ (skiltis „Išvaizda“) prideda tamsų neoninį stilių ir „kodo“ šriftą titrams.</div>
       <div className="ai-kinds">
@@ -28,12 +28,12 @@ export default function AiGraphics({ opts, s, set, setAnim }) {
         ))}
         <label className={"ai-kind" + (s.anims.checklist ? " on" : "")}>
           <input type="checkbox" checked={!!s.anims.checklist} onChange={e => setAnim("checklist", e.target.checked)} />
-          <div><b>✅ Žingsnių sąrašas</b><div className="hint">Kai sakote „pirma…, antra…“ – kampe kaupiasi
+          <div><b>Žingsnių sąrašas</b><div className="hint">Kai sakote „pirma…, antra…“ – kampe kaupiasi
             žingsniai su varnelėmis ir lieka iki pabaigos (patogu ekrano nuotraukai).</div></div>
         </label>
         <label className={"ai-kind" + (pc.on ? " on" : "")}>
           <input type="checkbox" checked={!!pc.on} onChange={e => setPc({ on: e.target.checked })} />
-          <div><b>📋 Prompto kortelė pabaigoje</b><div className="hint">Paskutinėmis sekundėmis – jūsų promptas ir
+          <div><b>Prompto kortelė pabaigoje</b><div className="hint">Paskutinėmis sekundėmis – jūsų promptas ir
             kvietimas „Parašyk PROMPT – atsiųsiu“ (daug komentarų).</div></div>
         </label>
       </div>
@@ -47,7 +47,7 @@ export default function AiGraphics({ opts, s, set, setAnim }) {
             <input className="input" value={pc.word} maxLength={16} onChange={e => setPc({ word: e.target.value })} /></div>
         </>
       )}
-      <div className="hint" style={{ marginTop: 8 }}>📱 Ekrano įrašą telefono ar kompiuterio rėmelyje rasite skiltyje
+      <div className="hint" style={{ marginTop: 8 }}>Ekrano įrašą telefono ar kompiuterio rėmelyje rasite skiltyje
         „Intarpai“ – režimas „Ekrano įrašas telefone / kompiuteryje“ (jūsų veidas lieka kitoje ekrano pusėje).</div>
     </div>
   );

@@ -3,6 +3,13 @@
 Šios taisyklės galioja kiekvienam pakeitimui (žmogaus ar AI). Dauguma jų **tikrinamos automatiškai**:
 `python -m pytest -q` (GitHub Actions paleidžia per kiekvieną PR). Jei testas nepraeina, PR nesujungiamas.
 
+## 0. Dizainas – privaloma perskaityti prieš UI pakeitimus
+
+**Prieš bet kokį naršyklės programos (`web/`) pakeitimą perskaitykite [DESIGN.md](DESIGN.md).** Ten – dizaino žetonai
+(spalvos, tarpai, tipografija, animacijos), studijos išdėstymas, bendri komponentai ir jų būsenos. Visos naujos
+funkcijos privalo jų laikytis: tik `var(--…)` iš `web/src/ui/tokens.css`, tik `lucide-react` ikonėlės (ne emoji),
+bendri komponentai iš `web/src/ui/`, ekrano nuotraukos „prieš / po“ PR aprašyme.
+
 ## 1. Architektūra – sluoksniai
 
 Kodas sudėtas sluoksniais. **Sluoksnis gali naudoti tik žemesnius sluoksnius**, niekada aukštesnių.
@@ -67,7 +74,7 @@ Be to:
 1. `python -m pytest -q` – visi testai žali (testų nepraleisti, neišjungti, nesilpninti).
 2. `cd web && npm run build` – naršyklės programa susikompiliuoja.
 3. Naujai funkcijai: veikimo testas + saugumo testas (3 skyrius). Video funkcijai – greičio ir atminties patikra ilgame (~90 s) video.
-4. Rankinė patikra: matomi pakeitimai peržiūrimi naršyklėje.
+4. Rankinė patikra: matomi pakeitimai peržiūrimi naršyklėje. UI pakeitimams – ekrano nuotraukos 5 rezoliucijose (DESIGN.md, 8 sk.).
 
 ## 5. Darbo eiga
 

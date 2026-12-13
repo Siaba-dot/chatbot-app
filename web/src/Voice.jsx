@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Play, Square } from "lucide-react";
 import { api, fileUrl, upload } from "./api.js";
 
 // 🎙 AI įgarsinimas: tekstas -> balsas (OpenAI). Titrai daromi iš įgarsinimo.
@@ -15,10 +16,10 @@ function VoiceList({ voices, vo, setVo, sample, playing }) {
   return (
     <div className="clips">
       {Object.entries(voices || {}).map(([v, label]) => (
-        <div key={v} className="clip" style={{ cursor: "pointer", borderColor: vo.voice === v ? "var(--amber)" : undefined }}
+        <div key={v} className="clip" style={{ cursor: "pointer", borderColor: vo.voice === v ? "var(--accent)" : undefined }}
              onClick={() => setVo({ voice: v })}>
           <div className="info"><b>{label}</b></div>
-          <button className="btn small" onClick={e => { e.stopPropagation(); sample(v); }}>{playing === v ? "■" : "▶"}</button>
+          <button className="btn small" onClick={e => { e.stopPropagation(); sample(v); }}>{playing === v ? <Square aria-hidden /> : <Play aria-hidden />}</button>
         </div>
       ))}
     </div>
@@ -35,7 +36,7 @@ function OwnVoice({ id, vo, onRecordVoice, onOwnChanged, setToast, setError }) {
       const p = await upload(`/projects/${id}/voiceover_upload`, file,
         { fields: { script: vo.text || "" }, onProgress: x => setUp(Math.max(0.01, x)) });
       onOwnChanged(p);
-      setToast("Įrašas išsaugotas kaip įgarsinimas 🎙");
+      setToast("Įrašas išsaugotas kaip įgarsinimas");
     } catch (e) { setError(e.message); }
     finally { setUp(0); }
   }
@@ -45,21 +46,21 @@ function OwnVoice({ id, vo, onRecordVoice, onOwnChanged, setToast, setError }) {
     catch (e) { setError(e.message); }
   }
   return (
-    <div className="section card" style={vo.own ? { borderColor: "var(--amber)" } : undefined}>
-      <h3 style={{ marginTop: 0 }}>🎙 Jūsų balsas</h3>
+    <div className="section card" style={vo.own ? { borderColor: "var(--accent)" } : undefined}>
+      <h3 style={{ marginTop: 0 }}>Jūsų balsas</h3>
       {vo.own ? (
         <>
           <div className="hint" style={{ marginBottom: 8 }}>
             Video skambės jūsų įrašytu balsu{vo.own_length ? ` (${vo.own_length} s)` : ""} – jis naudojamas tik kaip įgarsinimas,
-            vaizdai – iš „🎬 Medžiaga“. Titrai sudedami pagal jūsų balsą{vo.text ? " ir suflerio tekstą" : ""}.
+            vaizdai – iš „Medžiaga“. Titrai sudedami pagal jūsų balsą{vo.text ? " ir suflerio tekstą" : ""}.
           </div>
           <audio src={fileUrl(`/projects/${id}/voiceover/${vo.own}`)} controls style={{ width: "100%" }} />
           <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-            <button type="button" className="btn small" onClick={onRecordVoice}>🎥 Įrašyti iš naujo</button>
-            <label className="btn small">⬆ Įkelti kitą įrašą
+            <button type="button" className="btn small" onClick={onRecordVoice}>Įrašyti iš naujo</button>
+            <label className="btn small">Įkelti kitą įrašą
               <input type="file" hidden accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.mp4,.mov,.webm"
                      onChange={e => { uploadFile(e.target.files[0]); e.target.value = ""; }} /></label>
-            <button type="button" className="btn small ghost danger" onClick={remove}>✕ Nebenaudoti</button>
+            <button type="button" className="btn small ghost danger" onClick={remove}>Nebenaudoti</button>
           </div>
         </>
       ) : (
@@ -69,8 +70,8 @@ function OwnVoice({ id, vo, onRecordVoice, onOwnChanged, setToast, setError }) {
             visai kiti. Įrašą galite išsaugoti ir savo įrenginyje.
           </div>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <button type="button" className="btn accent" onClick={onRecordVoice}>🎥 Įrašyti su sufleriu</button>
-            <label className="btn">⬆ Įkelti garso įrašą
+            <button type="button" className="btn accent" onClick={onRecordVoice}>Įrašyti su sufleriu</button>
+            <label className="btn">Įkelti garso įrašą
               <input type="file" hidden accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.mp4,.mov,.webm"
                      onChange={e => { uploadFile(e.target.files[0]); e.target.value = ""; }} /></label>
             {up > 0 && <span className="hint">Įkeliama {Math.round(up * 100)}%…</span>}
@@ -105,10 +106,10 @@ export default function Voice({ id, s, set, setS, opts, user, setToast, setError
       <>
       {own}
       <div className="card section">
-        <h3>🎙 AI įgarsinimas</h3>
+        <h3>AI įgarsinimas</h3>
         <p className="hint">Parašykite tekstą – natūralus AI balsas jį perskaitys, o titrai susidės patys. Galima kurti
           video net nefilmuojant savęs (pvz. su nemokamais video kadrais).</p>
-        <p className="hint">{user.plan === "admin" ? "Įjunkite: „← Mano projektai“ → „🔑 OpenAI raktas“." : "AI įgarsinimas – Premium plane."}</p>
+        <p className="hint">{user.plan === "admin" ? "Įjunkite: „← Mano projektai“ → „OpenAI raktas“." : "AI įgarsinimas – Premium plane."}</p>
       </div>
       </>
     );
@@ -129,7 +130,7 @@ export default function Voice({ id, s, set, setS, opts, user, setToast, setError
     try {
       const r = await api(`/projects/${id}/voice_text`, { method: "POST", body: { topic, seconds: secs } });
       setVo({ text: r.text, on: true });
-      setToast("Tekstas parašytas ✍️");
+      setToast("Tekstas parašytas");
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -149,12 +150,12 @@ export default function Voice({ id, s, set, setS, opts, user, setToast, setError
     <>
       {own}
       <div className="section card">
-        <Switch on={vo.on} onChange={v => setVo({ on: v })} title="🎙 AI įgarsinimas"
+        <Switch on={vo.on} onChange={v => setVo({ on: v })} title="AI įgarsinimas"
                 desc="Video skambės AI balsu; jūsų įrašo garsas patyla. Titrai – iš įgarsinimo. Nuotraukos rodomos tiek, kad tilptų visas įgarsinimas." />
       </div>
 
       <div className="section">
-        <h3>✨ AI parašys tekstą</h3>
+        <h3>AI parašys tekstą</h3>
         <div className="row" style={{ flexWrap: "nowrap" }}>
           <input className="input" value={topic} onChange={e => setTopic(e.target.value)} placeholder="Apie ką video? Pvz.: 3 patarimai, kaip paruošti automobilį žiemai" />
           <button className="btn" onClick={write} disabled={busy || !topic.trim() || !user.ai}>{busy ? "Rašoma…" : "Parašyk"}</button>
@@ -174,44 +175,44 @@ export default function Voice({ id, s, set, setS, opts, user, setToast, setError
                   placeholder="Įrašykite, ką turi pasakyti balsas. Skyrybos ženklai – natūralios pauzės." />
         <div className="hint">{words} žodž. · ~{Math.round(words / 2.3)} s</div>
         {!vo.on && vo.text.trim() && (
-          <div className="error" style={{ marginTop: 8 }}>⚠ Įgarsinimas išjungtas – video bus su jūsų įrašo garsu. Įjunkite jungiklį viršuje.</div>
+          <div className="error" style={{ marginTop: 8 }}>Įgarsinimas išjungtas – video bus su jūsų įrašo garsu. Įjunkite jungiklį viršuje.</div>
         )}
         <div className="row" style={{ marginTop: 10 }}>
           <button className="btn" onClick={preview} disabled={pv === "busy" || !vo.text.trim()}>
-            {pv === "busy" ? "Kuriamas įgarsinimas…" : "▶ Išklausyti įgarsinimą"}</button>
+            {pv === "busy" ? "Kuriamas įgarsinimas…" : "Išklausyti įgarsinimą"}</button>
           <span className="hint">Tai tiksliai tas balsas ir tekstas, kurie bus video.</span>
         </div>
         {pv && pv !== "busy" && <audio src={pv} controls autoPlay style={{ width: "100%", marginTop: 8 }} />}
         {vo.text.trim() && onAuto && (
-          <div className="card" style={{ marginTop: 12, borderColor: "var(--amber)" }}>
+          <div className="card" style={{ marginTop: 12, borderColor: "var(--accent)" }}>
             <b>Kitas žingsnis – vaizdai</b>
             <div className="hint" style={{ margin: "4px 0 10px" }}>
-              {clipsCount ? `Projekte yra ${clipsCount} kadr. – spauskite „▶ Peržiūra“, o jei patinka – „KURTI VIDEO“. Arba leiskite studijai parinkti vaizdus pagal tekstą.`
-                : "Projekte dar nėra vaizdų. Įkelkite ar nufilmuokite savo medžiagą skiltyje „🎬 Medžiaga“ – arba leiskite studijai parinkti vaizdus pagal šį tekstą."}
+              {clipsCount ? `Projekte yra ${clipsCount} kadr. – spauskite „Peržiūra“, o jei patinka – „KURTI VIDEO“. Arba leiskite studijai parinkti vaizdus pagal tekstą.`
+                : "Projekte dar nėra vaizdų. Įkelkite ar nufilmuokite savo medžiagą skiltyje „Medžiaga“ – arba leiskite studijai parinkti vaizdus pagal šį tekstą."}
             </div>
-            <button className="btn accent" disabled={busyJob} onClick={() => onAuto(vo.text, vo.on ? vo.voice : null)}>🎬 Parinkti vaizdus automatiškai</button>
+            <button className="btn accent" disabled={busyJob} onClick={() => onAuto(vo.text, vo.on ? vo.voice : null)}>Parinkti vaizdus automatiškai</button>
           </div>
         )}
       </div>
 
       <div className="section">
         <h3>Balsas</h3>
-        <div className="hint" style={{ marginBottom: 8 }}>▶ – pasiklausykite (pirmą kartą pavyzdys kuriamas kelias sekundes).</div>
+        <div className="hint" style={{ marginBottom: 8 }}>– pasiklausykite (pirmą kartą pavyzdys kuriamas kelias sekundes).</div>
         {user.gemini ? (
           <>
-            <div className="row" style={{ margin: "4px 0 8px" }}><b>🇱🇹 Google balsai</b><span className="pill">natūralus lietuviškas tarimas</span></div>
+            <div className="row" style={{ margin: "4px 0 8px" }}><b>Google balsai</b><span className="pill">natūralus lietuviškas tarimas</span></div>
             <VoiceList voices={opts.gemini_voices} vo={vo} setVo={setVo} sample={sample} playing={playing} />
           </>
         ) : user.plan === "admin" ? (
           <div className="card" style={{ marginBottom: 12 }}>
-            <b>🇱🇹 Nori natūralaus lietuviško balso (kaip NotebookLM)?</b>
-            <div className="hint">„← Mano projektai“ → „🇱🇹 Google (Gemini) raktas“ – tada čia atsiras Google balsai.</div>
+            <b>Nori natūralaus lietuviško balso (kaip NotebookLM)?</b>
+            <div className="hint">„← Mano projektai“ → „Google (Gemini) raktas“ – tada čia atsiras Google balsai.</div>
           </div>
         ) : null}
         {user.ai && (
           <>
-            <div className="row" style={{ margin: "16px 0 8px" }}><b>OpenAI balsai</b><span className="pill" style={{ color: "var(--muted)" }}>lietuviškai – su akcentu</span></div>
-            <div className="hint" style={{ marginBottom: 8 }}>Tinka anglų ar kitoms kalboms. Lietuviškam tekstui rekomenduojame 🇱🇹 Google balsus.</div>
+            <div className="row" style={{ margin: "16px 0 8px" }}><b>OpenAI balsai</b><span className="pill" style={{ color: "var(--text-2)" }}>lietuviškai – su akcentu</span></div>
+            <div className="hint" style={{ marginBottom: 8 }}>Tinka anglų ar kitoms kalboms. Lietuviškam tekstui rekomenduojame Google balsus.</div>
             <VoiceList voices={opts.voices} vo={vo} setVo={setVo} sample={sample} playing={playing} />
           </>
         )}

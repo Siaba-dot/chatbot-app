@@ -1,0 +1,106 @@
+/* ==========================================================================
+   Dizaino žetonai (Design Tokens) – VIENINTELIS spalvų, tarpų, šriftų, šešėlių ir
+   animacijų šaltinis. Komponentuose naudojami tik šie kintamieji (žr. DESIGN.md).
+   Kontrastas patikrintas pagal WCAG 2.2 AA (tekstas ≥ 4.5:1, valdikliai ≥ 3:1).
+   ========================================================================== */
+:root {
+  color-scheme: dark;
+
+  /* ---- Paviršiai: grafitas → antracitas (tamsiausias – drobė po video) ---- */
+  --bg-0: #0C0D10;          /* programos fonas, peržiūros drobė, įvesties laukai */
+  --bg-1: #131418;          /* skydeliai: juosta, įrankiai, nustatymai, laiko juosta */
+  --bg-2: #1A1C21;          /* pakeltas: mygtukai, kortelės, užvedus */
+  --bg-3: #22252B;          /* paspaustas / pasirinktas antrinis */
+  --bg-overlay: rgba(6, 7, 9, .72);
+
+  /* ---- Linijos ---- */
+  --border: #24272D;        /* skirtukai tarp zonų (dekoratyvūs) */
+  --border-strong: #30343B;
+  --border-control: #60656E; /* įvesties laukų ir jungiklių kraštas – ≥ 3:1 */
+
+  /* ---- Tekstas ---- */
+  --text-1: #ECEDEF;        /* pagrindinis (15.7:1) */
+  --text-2: #A6AAB2;        /* antrinis (7.9:1) */
+  --text-3: #8B9099;        /* tretinis, užuominos (≥ 4.7:1 ant visų paviršių) */
+  --text-on-accent: #1A1204;
+
+  /* ---- Akcentas: Baltijos gintaras (vienintelė akcentinė spalva) ---- */
+  --accent: #E9A23B;
+  --accent-hover: #F1B25A;
+  --accent-active: #D99129;
+  --accent-text: #F2B661;   /* akcento spalvos tekstas ant tamsaus fono */
+  --accent-soft: rgba(233, 162, 59, .14);
+  --accent-soft-hover: rgba(233, 162, 59, .22);
+
+  /* ---- Būsenos ---- */
+  --danger: #F27268;
+  --danger-soft: rgba(242, 114, 104, .12);
+  --success: #4FC58E;
+  --success-soft: rgba(79, 197, 142, .12);
+  --focus-ring: 0 0 0 2px var(--bg-1), 0 0 0 4px var(--accent);
+
+  /* ---- Tipografija: Inter (pilnas lietuviškų raidžių palaikymas, latin-ext) ---- */
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-xs: 12px;            /* žymos, laikas */
+  --fs-sm: 13px;            /* valdikliai, užuominos */
+  --fs-md: 14px;            /* pagrindinis tekstas */
+  --fs-lg: 16px;            /* skydelių antraštės */
+  --fs-xl: 20px;            /* puslapio antraštė */
+  --fs-2xl: 32px;           /* pristatymo antraštė */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --lh-tight: 1.25;
+  --lh: 1.5;
+
+  /* ---- Tarpai: 8 px tinklelis, 4 px žingsnis smulkiems elementams ---- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+
+  /* ---- Valdiklių aukščiai ---- */
+  --h-sm: 28px;
+  --h-md: 36px;
+  --h-lg: 44px;             /* telefone – Fitts: didesni taikiniai */
+
+  /* ---- Kampai ---- */
+  --r-sm: 6px;              /* žymos, mažos plytelės */
+  --r-md: 8px;              /* mygtukai, laukai, klipai */
+  --r-lg: 12px;             /* skydeliai, langai */
+  --r-full: 999px;
+
+  /* ---- Šešėliai: tik iššokantiems sluoksniams ---- */
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .45);
+  --shadow-modal: 0 16px 48px rgba(0, 0, 0, .55);
+
+  /* ---- Animacijos: 150–250 ms ---- */
+  --dur-fast: 150ms;
+  --dur: 200ms;
+  --dur-slow: 250ms;
+  --ease: cubic-bezier(.2, 0, 0, 1);
+
+  /* ---- Studijos išdėstymas ---- */
+  --bar-h: 52px;
+  --rail-w: 72px;
+  --rail-w-collapsed: 56px;
+  --inspector-w: 360px;
+  --timeline-h: 148px;
+  --z-sticky: 10;
+  --z-sheet: 40;
+  --z-modal: 60;
+  --z-toast: 70;
+  --z-tooltip: 80;
+}
+
+@media (max-width: 1365px) {
+  :root { --inspector-w: 320px; --timeline-h: 132px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; }
+}

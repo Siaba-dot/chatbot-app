@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import VoiceOptions from "./VoiceOptions.jsx";
 import { api, waitJob } from "./api.js";
 
@@ -76,7 +77,7 @@ export default function ScriptGen({ id, user, opts, s, onPrompter, onVoice, onAu
       setJob && setJob(j);
       await waitJob(j.id, setJob || (() => {}));
       setJob && setJob(null);
-      setToast("Vaizdai sudėti – kuriu peržiūrą 🎬");
+      setToast("Vaizdai sudėti – kuriu peržiūrą");
       refreshLeft();
       onAutoDone();
     } catch (e) { setJob && setJob(null); setError(e.message); }
@@ -91,18 +92,18 @@ export default function ScriptGen({ id, user, opts, s, onPrompter, onVoice, onAu
   return (
     <div className="card section">
       <div className="row" style={{ cursor: "pointer" }} onClick={() => setOpen(!open)}>
-        <b>✨ Sukurti video su AI</b>
+        <b>Sukurti video su AI</b>
         <span className="hint">aprašykite video arba pasirinkite verslo sritį</span>
-        <span className="spacer" /><span className="hint">{open ? "▲" : "▼"}</span>
+        <span className="spacer" /><span className="hint">{open ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}</span>
       </div>
       {open && (
         <div style={{ marginTop: 12 }}>
           <div className="chips" style={{ marginBottom: 12 }}>
-            <button type="button" className={"chip" + (mode === "prompt" ? " on" : "")} onClick={() => setMode("prompt")}>✨ Aprašykite video</button>
-            <button type="button" className={"chip" + (mode === "sector" ? " on" : "")} onClick={() => setMode("sector")}>📋 Pagal verslo sritį</button>
+            <button type="button" className={"chip" + (mode === "prompt" ? " on" : "")} onClick={() => setMode("prompt")}>Aprašykite video</button>
+            <button type="button" className={"chip" + (mode === "sector" ? " on" : "")} onClick={() => setMode("sector")}>Pagal verslo sritį</button>
           </div>
           {mode === "prompt" && (!user.ai ? (
-            <p className="hint">✨ Video pagal jūsų aprašymą kuria AI – tai Premium funkcija. Pagrindiniame plane naudokite „📋 Pagal verslo sritį“.</p>
+            <p className="hint">Video pagal jūsų aprašymą kuria AI – tai Premium funkcija. Pagrindiniame plane naudokite „Pagal verslo sritį“.</p>
           ) : (
             <>
               <div className="field">
@@ -111,7 +112,7 @@ export default function ScriptGen({ id, user, opts, s, onPrompter, onVoice, onAu
                           placeholder="Pvz.: 30 s video mano kavinei Kaune: jaukus rytas, kava ir šilti croissant'ai, pakviesk į pusryčius savaitgalį. Nuotaika šilta, balsas moteriškas." />
               </div>
               <button className="btn accent" onClick={makePlan} disabled={!!busy || prompt.trim().length < 10}>
-                {busy === "plan" ? "AI planuoja…" : plan ? "✨ Suplanuoti iš naujo" : "✨ Suplanuoti video"}</button>
+                {busy === "plan" ? "AI planuoja…" : plan ? "Suplanuoti iš naujo" : "Suplanuoti video"}</button>
               {plan && (
                 <div className="card variant" style={{ marginTop: 14 }}>
                   <b>{plan.title || "Jūsų video"}</b>
@@ -120,7 +121,7 @@ export default function ScriptGen({ id, user, opts, s, onPrompter, onVoice, onAu
                   {plan.text === plan.orig && (
                     <div className="scenes">
                       {plan.scenes.map((sc, i) => (
-                        <div key={i} className="scene"><b>{i + 1}.</b> {sc.text}<span className="hint"> 🎞 {sc.query}</span></div>
+                        <div key={i} className="scene"><b>{i + 1}.</b> {sc.text}<span className="hint"> {sc.query}</span></div>
                       ))}
                     </div>
                   )}
@@ -135,12 +136,12 @@ export default function ScriptGen({ id, user, opts, s, onPrompter, onVoice, onAu
                   )}
                   <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 6 }}>
                     <button className="btn accent" onClick={() => auto(plan, plan.sector)} disabled={!!busy}>
-                      {busy === "auto" ? "Kuriama…" : "🎬 Kurti video"}</button>
-                    <button className="btn small" onClick={() => onPrompter(plan.text)} disabled={!!busy}>📜 Filmuosiu pati (sufleris)</button>
+                      {busy === "auto" ? "Kuriama…" : "Kurti video"}</button>
+                    <button className="btn small" onClick={() => onPrompter(plan.text)} disabled={!!busy}>Filmuosiu pati (sufleris)</button>
                   </div>
                   <div className="hint" style={{ marginTop: 8 }}>
                     Vaizdai parenkami iš nemokamos bibliotekos. Norite tikslesnio vaizdo? Po to prie scenos kadro spauskite
-                    <b> ✨</b> – AI sukurs jį pagal aprašymą (naudoja AI kadrų limitą).
+                    <b>„Sukurti vaizdą su AI“</b> – AI sukurs jį pagal aprašymą (naudoja AI kadrų limitą).
                     {left != null && <> Šį mėnesį dar galite sukurti <b>{left}</b> automatinių video.</>}
                   </div>
                 </div>
@@ -171,7 +172,7 @@ export default function ScriptGen({ id, user, opts, s, onPrompter, onVoice, onAu
               <button key={n} type="button" className={"chip" + (secs === n ? " on" : "")} onClick={() => setSecs(n)}>~{n} s</button>))}</div>
           </div>
           <button className="btn accent" onClick={() => generate(false)} disabled={!!busy}>
-            {busy === "gen" ? "Rašoma…" : "✨ Sukurti 3 variantus"}</button>
+            {busy === "gen" ? "Rašoma…" : "Sukurti 3 variantus"}</button>
           {!user.ai && <div className="hint" style={{ marginTop: 6 }}>Pagrindiniame plane – paruošti šablonai. Premium plane tekstus kiekvieną kartą naujai parašo AI.</div>}
 
           {vars && (
@@ -179,7 +180,7 @@ export default function ScriptGen({ id, user, opts, s, onPrompter, onVoice, onAu
               <div className="row" style={{ margin: "16px 0 8px" }}>
                 <b>Variantai {ai ? "(parašė AI)" : "(iš šablonų)"}</b>
                 <span className="spacer" />
-                <button className="btn small" onClick={() => generate(true)} disabled={!!busy}>🔄 Kiti variantai</button>
+                <button className="btn small" onClick={() => generate(true)} disabled={!!busy}>Kiti variantai</button>
               </div>
               {aiVoice && (
                 <div className="field">
@@ -196,30 +197,30 @@ export default function ScriptGen({ id, user, opts, s, onPrompter, onVoice, onAu
                     <div className="hint" style={{ marginBottom: 4 }}>{i + 1} variantas · ~{Math.round(v.text.split(/\s+/).length / 2.3)} s</div>
                     <textarea className="input" rows={6} value={v.text} onChange={e => edit(i, e.target.value)} />
                     {v.text === v.orig && v.scenes && (
-                      <div className="hint" style={{ margin: "6px 0" }}>🎞 Vaizdai: {v.scenes.map(sc => sc.query).join(" · ")}</div>
+                      <div className="hint" style={{ margin: "6px 0" }}>Vaizdai: {v.scenes.map(sc => sc.query).join(" · ")}</div>
                     )}
                     <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 6 }}>
-                      <button className="btn small" onClick={() => onPrompter(v.text)} disabled={!!busy}>📜 Į suflerį ir filmuoti</button>
-                      {aiVoice && <button className="btn small" onClick={() => onVoice(v.text, voice !== "none" ? voice : null)} disabled={!!busy}>🎙 Į įgarsinimą</button>}
+                      <button className="btn small" onClick={() => onPrompter(v.text)} disabled={!!busy}>Į suflerį ir filmuoti</button>
+                      {aiVoice && <button className="btn small" onClick={() => onVoice(v.text, voice !== "none" ? voice : null)} disabled={!!busy}>Į įgarsinimą</button>}
                       <button className="btn small accent" onClick={() => auto(v)} disabled={!!busy}>
-                        {busy === "auto" ? "Dėliojama…" : "🎬 Video automatiškai"}</button>
+                        {busy === "auto" ? "Dėliojama…" : "Video automatiškai"}</button>
                     </div>
                   </div>
                 ))}
               </div>
-              <div className="card" style={{ marginTop: 10, borderColor: "var(--amber)" }}>
+              <div className="card" style={{ marginTop: 10, borderColor: "var(--accent)" }}>
                 <b>Kaip gauti video?</b>
                 <ol className="hint" style={{ fontSize: 13.5, paddingLeft: 18, margin: "6px 0 0" }}>
-                  <li>Po patikusiu variantu spauskite <b>„🎬 Video automatiškai“</b> – studija parinks vaizdus{aiVoice ? ", sukurs balsą" : ""} ir parodys peržiūrą.</li>
+                  <li>Po patikusiu variantu spauskite <b>„Video automatiškai“</b> – studija parinks vaizdus{aiVoice ?", sukurs balsą" : ""} ir parodys peržiūrą.</li>
                   <li>Peržiūrėkite kairėje. Jei patinka – spauskite <b>„KURTI VIDEO“</b> (galutinis video 3 formatais).</li>
-                  <li>Turite savo video? Spauskite <b>„🎙 Į įgarsinimą“</b> arba <b>„📜 Į suflerį“</b> ir įkelkite ar nufilmuokite medžiagą žemiau.</li>
+                  <li>Turite savo video? Spauskite <b>„Į įgarsinimą“</b> arba <b>„Į suflerį“</b> ir įkelkite ar nufilmuokite medžiagą žemiau.</li>
                 </ol>
               </div>
               {left != null && (
-                <div className="hint" style={{ marginTop: 8 }}>🎞 Šį mėnesį dar galite sukurti <b>{left}</b> automatinių video (įskaitant „Kiti vaizdai“).</div>
+                <div className="hint" style={{ marginTop: 8 }}>Šį mėnesį dar galite sukurti <b>{left}</b> automatinių video (įskaitant „Kiti vaizdai“).</div>
               )}
               <div className="hint" style={{ marginTop: 8 }}>
-                🎬 Automatinis video kiekvienam sakiniui parenka tinkamą vaizdą, uždeda {aiVoice ? "balsą, " : ""}titrus ir muziką.
+                Automatinis video kiekvienam sakiniui parenka tinkamą vaizdą, uždeda {aiVoice ? "balsą, " : ""}titrus ir muziką.
                 Vaizdus vėliau galite pakeisti: pašalinti, perdėlioti ar pridėti savo nuotraukų ir video.
               </div>
             </>

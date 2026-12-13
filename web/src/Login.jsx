@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { api, setToken } from "./api.js";
 import Story from "./Story.jsx";
 
@@ -45,7 +46,7 @@ export default function Login({ onLogin, initialMode = "login" }) {
     <div className="login">
       <div className="login-box">
         <div style={{ textAlign: "left", marginBottom: 6 }}>
-          <button type="button" className="btn small ghost" onClick={() => (window.location.hash = "#/home")}>← Apie studiją</button>
+          <button type="button" className="btn small ghost" onClick={() => (window.location.hash = "#/home")}><ArrowLeft size={16} aria-hidden />Apie studiją</button>
         </div>
         <img className="logo" src="/logo.svg" alt="" />
         <div className="kicker">LIETUVIŠKA STUDIJA · BALTIJOS GINTARO DVASIA</div>
@@ -83,15 +84,15 @@ export default function Login({ onLogin, initialMode = "login" }) {
             </label>
           )}
           {reg && <div className="hint" style={{ marginBottom: 10 }}>{trialDays
-            ? <>🎁 <b>{trialDays} d. Premium nemokamai</b> – su AI titrais, balsais ir kadrais. Vėliau paskyra lieka su nemokamu Pagrindiniu planu, kortelės nereikia.</>
+            ? <><b>{trialDays} d. Premium nemokamai</b> – su AI titrais, balsais ir kadrais. Vėliau paskyra lieka su nemokamu Pagrindiniu planu, kortelės nereikia.</>
             : "Iš karto gausite Pagrindinį planą. AI funkcijos (titrai iš kalbos, AI balsai ir kadrai) – Premium plane."}</div>}
           {error && <div className="error">{error}</div>}
-          {sent ? <div className="hint" style={{ color: "var(--ok)" }}>✅ Jei toks el. paštas užregistruotas, nuoroda išsiųsta. Patikrinkite paštą (ir „Spam“).</div>
+          {sent ? <div className="hint" style={{ color: "var(--success)" }}>Jei toks el. paštas užregistruotas, nuoroda išsiųsta. Patikrinkite paštą (ir „Spam“).</div>
             : <button className="btn gold block" disabled={busy}>{busy ? "Palaukite…" : reg ? "Registruotis" : forgot ? "Siųsti nuorodą" : "Prisijungti"}</button>}
           {!reg && canReset && (
             <div style={{ textAlign: "center", marginTop: 10 }}>
               <button type="button" className="btn ghost small" onClick={() => { setMode(forgot ? "login" : "forgot"); setError(""); setSent(false); }}>
-                {forgot ? "← Atgal į prisijungimą" : "Pamiršote slaptažodį?"}</button>
+                {forgot ? "Atgal į prisijungimą" : "Pamiršote slaptažodį?"}</button>
             </div>
           )}
           {canRegister && !forgot && (

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { api, upload, waitJob } from "./api.js";
 import { VidiqTrends } from "./Vidiq.jsx";
 import AnalysisStats from "./AnalysisStats.jsx";
@@ -21,13 +22,13 @@ function Result({ id, a, setError, onChange, onPrompter, onVoice, onDelete }) {
   return (
     <div className="card section analysis">
       <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
-        <b>🔍 {a.name}</b><span className="hint">{fmt(a.duration || 0)} · {new Date(a.created * 1000).toLocaleDateString("lt-LT")}</span>
+        <b>{a.name}</b><span className="hint">{fmt(a.duration || 0)} · {new Date(a.created * 1000).toLocaleDateString("lt-LT")}</span>
         <span className="spacer" />
-        <button className="btn small ghost danger" onClick={onDelete} aria-label="Ištrinti analizę">✕</button>
+        <button className="btn small ghost danger" onClick={onDelete} aria-label="Ištrinti analizę"><X size={16} aria-hidden /></button>
       </div>
       {a.summary && <p style={{ margin: "6px 0 0" }}>{a.summary}</p>}
 
-      <Section title={`⏱ Pirmosios 3 sekundės · Kabliuko stiprumas (AI prognozė): ${a.first3.score}/10`}>
+      <Section title={`Pirmosios 3 sekundės · Kabliuko stiprumas (AI prognozė): ${a.first3.score}/10`}>
         <div>{a.first3.what}</div>
         <div className="hint" style={{ marginTop: 4 }}>Kodėl sustabdo: {a.first3.why}</div>
         <div className="hint" style={{ marginTop: 4 }}>Tai AI spėjimas iš vaizdo ir kalbos, ne tikri rezultatai – juos parodo statistika žemiau.</div>
@@ -35,7 +36,7 @@ function Result({ id, a, setError, onChange, onPrompter, onVoice, onDelete }) {
 
       <AnalysisStats id={id} a={a} setError={setError} onChange={onChange} />
 
-      <Section title="🪝 Kabliukai">
+      <Section title="Kabliukai">
         <ul className="plain-list">
           <li><b>Žodinis:</b> {a.hooks.verbal || "—"}</li>
           <li><b>Tekstinis:</b> {a.hooks.text || "—"}</li>
@@ -44,36 +45,36 @@ function Result({ id, a, setError, onChange, onPrompter, onVoice, onDelete }) {
       </Section>
 
       {a.structure.length > 0 && (
-        <Section title="🧱 Montažo struktūra">
+        <Section title="Montažo struktūra">
           <div className="table-wrap"><table className="an-table"><tbody>
             {a.structure.map((s, i) => (
               <tr key={i}><td className="t">{span(s.from, s.to)}</td><td><b>{s.part}</b><div>{s.what}</div>
                 {s.why && <div className="hint">{s.why}</div>}</td></tr>
             ))}
           </tbody></table></div>
-          {a.pace && <div className="hint" style={{ marginTop: 6 }}>✂ Tempas: {a.pace} ({a.cuts.length} kirp.)</div>}
+          {a.pace && <div className="hint" style={{ marginTop: 6 }}>Tempas: {a.pace} ({a.cuts.length} kirp.)</div>}
         </Section>
       )}
 
       {a.graphics.length > 0 && (
-        <Section title="✨ Grafika ir animacijos">
+        <Section title="Grafika ir animacijos">
           <ul className="plain-list">{a.graphics.map((g, i) => <li key={i}><span className="hint">{fmt(g.at)}</span> <b>{g.type}</b> – {g.what}</li>)}</ul>
         </Section>
       )}
 
-      <Section title="📣 Kvietimas veikti (CTA)">
+      <Section title="Kvietimas veikti (CTA)">
         <div>{a.cta.text || "—"} {a.cta.type && <span className="pill">{a.cta.type}</span>} {a.cta.text && <span className="hint">ties {fmt(a.cta.at)}</span>}</div>
         {a.cta.why && <div className="hint" style={{ marginTop: 4 }}>{a.cta.why}</div>}
       </Section>
 
       {a.principles.length > 0 && (
-        <Section title="💡 Ką perimti">
+        <Section title="Ką perimti">
           <ul className="plain-list">{a.principles.map((p, i) => <li key={i}>{p}</li>)}</ul>
         </Section>
       )}
 
       {a.transcript.length > 0 && (
-        <Section title="📝 Transkripcija">
+        <Section title="Transkripcija">
           <button className="btn small ghost" onClick={() => setShowText(v => !v)}>{showText ? "Slėpti" : "Rodyti"} ({a.transcript.length} sak.)</button>
           {showText && <div className="hint" style={{ marginTop: 6, whiteSpace: "pre-wrap" }}>
             {a.transcript.map(t => `[${fmt(t.from)}] ${t.text}`).join("\n")}</div>}
@@ -81,7 +82,7 @@ function Result({ id, a, setError, onChange, onPrompter, onVoice, onDelete }) {
       )}
 
       {scripts.length > 0 && (
-        <Section title={`🎬 Scenarijai jūsų sričiai${a.niche ? ` – ${a.niche}` : a.topic ? ` – ${a.topic}` : ""}`}>
+        <Section title={`Scenarijai jūsų sričiai${a.niche ? ` – ${a.niche}` : a.topic ? ` – ${a.topic}` : ""}`}>
           {scripts.length > 1 && (
             <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
               {scripts.map((s, i) => (
@@ -91,22 +92,22 @@ function Result({ id, a, setError, onChange, onPrompter, onVoice, onDelete }) {
             </div>
           )}
           {ns.title && <div><b>{ns.title}</b></div>}
-          {ns.adapted && <div className="hint" style={{ margin: "2px 0 6px" }}>🔁 {ns.adapted}</div>}
+          {ns.adapted && <div className="hint" style={{ margin: "2px 0 6px" }}>{ns.adapted}</div>}
           {ns.scenes.length > 0 ? (
             <div className="table-wrap"><table className="an-table"><tbody>
               {ns.scenes.map((s, i) => (
                 <tr key={i}><td className="t">{span(s.from, s.to)}</td><td>
-                  <div>🗣 {s.say}</div>
-                  {s.show && <div className="hint">🎥 {s.show}</div>}
-                  {s.on_screen && <div className="hint">🔤 „{s.on_screen}“</div>}
+                  <div>{s.say}</div>
+                  {s.show && <div className="hint">{s.show}</div>}
+                  {s.on_screen && <div className="hint">„{s.on_screen}“</div>}
                 </td></tr>
               ))}
             </tbody></table></div>
           ) : <div style={{ whiteSpace: "pre-wrap" }}>{ns.text}</div>}
           <div className="row" style={{ marginTop: 8, gap: 6, flexWrap: "wrap" }}>
-            <button className="btn small accent" onClick={() => onPrompter(ns.text)}>📜 Į suflerį ir filmuoti</button>
-            <button className="btn small" onClick={() => onVoice(ns.text)}>🎙 Į įgarsinimą</button>
-            <button className="btn small ghost" onClick={() => navigator.clipboard && navigator.clipboard.writeText(ns.text)}>📋 Kopijuoti</button>
+            <button className="btn small accent" onClick={() => onPrompter(ns.text)}>Į suflerį ir filmuoti</button>
+            <button className="btn small" onClick={() => onVoice(ns.text)}>Į įgarsinimą</button>
+            <button className="btn small ghost" onClick={() => navigator.clipboard && navigator.clipboard.writeText(ns.text)}>Kopijuoti</button>
           </div>
         </Section>
       )}
@@ -139,9 +140,9 @@ export default function Analyzer({ id, user, setJob, setError, setToast, onPromp
       const done = await waitJob(j.id, setJob);
       setList(l => [done.result, ...l.filter(x => x.id !== done.result.id)]);
       setLeft(x => (x == null ? x : Math.max(0, x - 1)));
-      setToast("Analizė paruošta 🔍 – žemiau rasite scenarijus jūsų sričiai");
+      setToast("Analizė paruošta – žemiau rasite scenarijus jūsų sričiai");
     } catch (e) {
-      if (e.status === 499) setToast("Analizė sustabdyta ■"); else setError(e.message);
+      if (e.status === 499) setToast("Analizė sustabdyta"); else setError(e.message);
     } finally { setJob(null); setBusy(false); }
   }
   async function remove(aid) {
@@ -151,7 +152,7 @@ export default function Analyzer({ id, user, setJob, setError, setToast, onPromp
   return (
     <div className="card section">
       <div className="row" style={{ cursor: "pointer" }} onClick={() => setOpen(o => !o)}>
-        <h3 style={{ margin: 0 }}>🔍 Populiaraus video analizė</h3><span className="spacer" /><span>{open ? "▴" : "▾"}</span>
+        <h3 style={{ margin: 0 }}>Populiaraus video analizė</h3><span className="spacer" /><span>{open ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}</span>
       </div>
       {open && (
         <>
@@ -162,7 +163,7 @@ export default function Analyzer({ id, user, setJob, setError, setToast, onPromp
             Video po analizės ištrinamas.
           </div>
           {!allowed ? (
-            <div className="hint" style={{ marginTop: 8 }}>⭐ Video analizė – Premium plane.</div>
+            <div className="hint" style={{ marginTop: 8 }}>Video analizė – Premium plane.</div>
           ) : (
             <>
               <div className="field" style={{ marginTop: 10 }}><label>Jūsų sritis / verslas (įsimenama)</label>
@@ -173,7 +174,7 @@ export default function Analyzer({ id, user, setJob, setError, setToast, onPromp
                        placeholder="pvz. gelio lakas, nauji klientai prieš šventes" /></div>
               <div className="row" style={{ gap: 8, alignItems: "center" }}>
                 <button className="btn gold" disabled={busy || left === 0 || !niche.trim()} onClick={() => file.current.click()}>
-                  {busy ? "Analizuojama…" : "⬆ Įkelti video analizei"}</button>
+                  {busy ? "Analizuojama…" : "Įkelti video analizei"}</button>
                 {left != null && <span className="hint">Šį mėnesį liko: {left}</span>}
                 {!niche.trim() && <span className="hint">Pirma įrašykite savo sritį</span>}
               </div>

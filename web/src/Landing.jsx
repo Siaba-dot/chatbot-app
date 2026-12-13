@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Captions, ChevronDown, ChevronRight, Clapperboard, Mic, Music, Palette, RectangleVertical, Scissors, ScrollText, Share2, ShieldCheck, Video } from "lucide-react";
 import { api } from "./api.js";
 import Story from "./Story.jsx";
 
@@ -66,9 +67,9 @@ export function Plans({ s, user, onBuy, busy }) {
     if (!user) return <button className="btn gold block" onClick={() => go("#/register")}>
       {plan === "premium" && trial ? `Išbandyti ${trial} d. nemokamai` : "Pradėti nemokamai"}</button>;
     if (plan === "premium" && user.plan === "basic" && !user.trial_until && s.billing && onBuy)
-      return <button className="btn gold block" onClick={onBuy} disabled={busy}>⭐ Įsigyti Premium</button>;
+      return <button className="btn gold block" onClick={onBuy} disabled={busy}>Įsigyti Premium</button>;
     if (plan === "premium" && user.trial_until && s.billing && onBuy)
-      return <button className="btn gold block" onClick={onBuy} disabled={busy}>⭐ Pasilikti Premium</button>;
+      return <button className="btn gold block" onClick={onBuy} disabled={busy}>Pasilikti Premium</button>;
     if (user.plan === plan && !user.trial_until) return <div className="pill" style={{ display: "block", textAlign: "center" }}>Jūsų planas</div>;
     return null;
   };
@@ -92,7 +93,7 @@ export function Plans({ s, user, onBuy, busy }) {
         {cta("basic")}
       </div>
       <div className="card plan best">
-        <div className="kicker">⭐ PREMIUM</div>
+        <div className="kicker">PREMIUM</div>
         <div className="price">{price || "Kaina – susisiekite"}</div>
         <div className="hint">Viskas iš Pagrindinio plano ir dirbtinis intelektas.</div>
         <ul>
@@ -106,26 +107,26 @@ export function Plans({ s, user, onBuy, busy }) {
           <li>Prenumeratą galite nutraukti bet kada</li>
         </ul>
         {cta("premium")}
-        {trial ? <div className="hint" style={{ marginTop: 8, textAlign: "center" }}>🎁 Naujiems – {trial} d. Premium nemokamai, kortelės nereikia.</div> : null}
+        {trial ? <div className="hint" style={{ marginTop: 8, textAlign: "center" }}>Naujiems – {trial} d. Premium nemokamai, kortelės nereikia.</div> : null}
       </div>
     </div>
   );
 }
 
 const STEPS = [
-  ["🎬", "Nufilmuokite arba įkelkite", "Filmuokite telefonu ar kompiuteriu – tekstas slenka ekrane kaip suflerio. Arba įkelkite turimus video ir nuotraukas."],
-  ["✨", "Pasirinkite stilių", "Šablonas, titrų stilius, muzika, efektai. Pauzės iškerpamos ir titrai sudedami automatiškai."],
-  ["📲", "Atsisiųskite ir skelbkite", "Gausite Reels / TikTok, Instagram 4:5 ir YouTube versijas ir viršelį. Premium plane – dar ir AI parašytą aprašymą su grotažymėmis."],
+  [Video, "Nufilmuokite arba įkelkite", "Filmuokite telefonu ar kompiuteriu – tekstas slenka ekrane kaip suflerio. Arba įkelkite turimus video ir nuotraukas."],
+  [Palette, "Pasirinkite stilių", "Šablonas, titrų stilius, muzika, efektai. Pauzės iškerpamos ir titrai sudedami automatiškai."],
+  [Share2, "Atsisiųskite ir skelbkite", "Gausite Reels / TikTok, Instagram 4:5 ir YouTube versijas ir viršelį. Premium plane – dar ir AI parašytą aprašymą su grotažymėmis."],
 ];
 const FEATURES = [
-  ["🇱🇹", "Lietuviški titrai", "AI atpažįsta lietuvišką kalbą ir sudeda modernius, animuotus titrus."],
-  ["🎙", "Natūralūs AI balsai", "Lietuviškas įgarsinimas visam video arba atskirai kiekvienam kadrui."],
-  ["📜", "Suflerius", "Kalbėkite drąsiai – tekstas slenka ekrane, kol filmuojate."],
-  ["✂", "Karpymas", "Patogus karpymas ir dalinimas telefone – lyg CapCut ar Instagram."],
-  ["🎞", "Intarpai ir AI kadrai", "Vaizdai iš bibliotekos ar sukurti AI – parenkami taip, kad neuždengtų veido."],
-  ["🎵", "Muzika be rūpesčių", "17 melodijų be autorių teisių problemų: nuo lo-fi iki phonk ir kalėdinės."],
-  ["📐", "3 formatai iš karto", "Vienas mygtukas – video Instagram, TikTok ir YouTube."],
-  ["🔒", "Duomenys ES", "Serveris Vokietijoje, jūsų video matote tik jūs."],
+  [Captions, "Lietuviški titrai", "AI atpažįsta lietuvišką kalbą ir sudeda modernius, animuotus titrus."],
+  [Mic, "Natūralūs AI balsai", "Lietuviškas įgarsinimas visam video arba atskirai kiekvienam kadrui."],
+  [ScrollText, "Suflerius", "Kalbėkite drąsiai – tekstas slenka ekrane, kol filmuojate."],
+  [Scissors, "Karpymas", "Patogus karpymas ir dalinimas telefone – lyg CapCut ar Instagram."],
+  [Clapperboard, "Intarpai ir AI kadrai", "Vaizdai iš bibliotekos ar sukurti AI – parenkami taip, kad neuždengtų veido."],
+  [Music, "Muzika be rūpesčių", "17 melodijų be autorių teisių problemų: nuo lo-fi iki phonk ir kalėdinės."],
+  [RectangleVertical, "3 formatai iš karto", "Vienas mygtukas – video Instagram, TikTok ir YouTube."],
+  [ShieldCheck, "Duomenys ES", "Serveris Vokietijoje, jūsų video matote tik jūs."],
 ];
 const WHO = ["Kirpyklos ir grožio salonai", "Kavinės ir restoranai", "Nekilnojamasis turtas", "Treneriai ir sporto klubai",
   "Rankų darbo gaminiai ir e. parduotuvės", "Renginiai, fotografai, kūrėjai"];
@@ -172,7 +173,7 @@ export default function Landing({ user }) {
         <h2>Kaip tai veikia</h2>
         <div className="steps3">
           {STEPS.map(([i, t, d], k) => (
-            <div className="card" key={t}><div className="big">{i}</div><b>{k + 1}. {t}</b><p className="hint">{d}</p></div>
+            <div className="card" key={t}><div className="big">{React.createElement(i, { "aria-hidden": true })}</div><b>{k + 1}. {t}</b><p className="hint">{d}</p></div>
           ))}
         </div>
       </section>
@@ -181,7 +182,7 @@ export default function Landing({ user }) {
         <h2>Ką moka studija</h2>
         <div className="features">
           {FEATURES.map(([i, t, d]) => (
-            <div className="card" key={t}><span className="big">{i}</span><b>{t}</b><p className="hint">{d}</p></div>
+            <div className="card" key={t}><span className="big">{React.createElement(i, { "aria-hidden": true })}</span><b>{t}</b><p className="hint">{d}</p></div>
           ))}
         </div>
       </section>
@@ -201,7 +202,7 @@ export default function Landing({ user }) {
         <div className="faq">
           {faq(s).map(([q, a], k) => (
             <div className={"card" + (open === k ? " open" : "")} key={k} onClick={() => setOpen(open === k ? -1 : k)}>
-              <b>{open === k ? "▾" : "▸"} {q}</b>
+              <b>{open === k ? <ChevronDown size={16} aria-hidden style={{ verticalAlign: -3 }} /> : <ChevronRight size={16} aria-hidden style={{ verticalAlign: -3 }} />} {q}</b>
               {open === k && <p className="hint" style={{ fontSize: 14 }}>{a}</p>}
             </div>
           ))}
@@ -216,7 +217,7 @@ export default function Landing({ user }) {
         <section className="center">
           <h2>Turite klausimų?</h2>
           <p className="hint" style={{ fontSize: 15 }}>Parašykite – atsakysime per 1 darbo dieną:{" "}
-            <b style={{ color: "var(--honey)" }}>{s.biz_email || s.contact}</b></p>
+            <b style={{ color: "var(--accent-text)" }}>{s.biz_email || s.contact}</b></p>
         </section>
       )}
       <SiteFooter s={s} />

@@ -22,7 +22,7 @@ export default function Reset({ token, onLogin }) {
       <div className="login-box">
         <img className="logo" src="/logo.svg" alt="" />
         <form className="card" onSubmit={submit}>
-          <h3 className="serif" style={{ marginTop: 0, fontSize: 22 }}>🔑 Naujas slaptažodis</h3>
+          <h3 className="serif" style={{ marginTop: 0, fontSize: 22 }}>Naujas slaptažodis</h3>
           <div className="field">
             <label htmlFor="np">Sugalvokite naują slaptažodį (bent 8 simboliai)</label>
             <input id="np" className="input" type="password" minLength={8} value={pw} onChange={e => setPw(e.target.value)}
