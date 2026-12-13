@@ -25,7 +25,8 @@ spalvų, tarpų ar dydžių. Naujos reikšmės reikia – pirmiausia ji įrašom
 
 | Žetonas | Reikšmė | Paskirtis |
 |---|---|---|
-| `--bg-0` | `#0C0D10` | programos fonas, peržiūros drobė, įvesties laukai |
+| `--bg-canvas` | `#090A0C` | peržiūros darbo zona (tamsiausia – video išsiskiria) |
+| `--bg-0` | `#0C0D10` | programos fonas, įvesties laukai |
 | `--bg-1` | `#131418` | skydeliai (juosta, įrankiai, nustatymai, laiko juosta) |
 | `--bg-2` | `#1A1C21` | mygtukai, kortelės, užvedus pelę |
 | `--bg-3` | `#22252B` | pasirinktas / paspaustas |
@@ -47,7 +48,8 @@ tekstas ant gintaro 8.6:1; valdiklių kraštai ≥ 3:1. Naują spalvų porą pri
 - Šriftas – **Inter** (Google Fonts, `latin-ext` – visos lietuviškos raidės ąčęėįšųūž). Kitų šriftų nenaudoti.
 - Dydžiai: `--fs-xs` 12 · `--fs-sm` 13 · `--fs-md` 14 · `--fs-lg` 16 · `--fs-xl` 20 · `--fs-2xl` 32 px.
 - Storiai: 400 (tekstas), 500 (valdikliai, etiketės), 600 (antraštės, pagrindinis mygtukas). 700+ nenaudoti.
-- Skydelio sekcijos antraštė – 13 px / 600; skydelio pavadinimas – 14 px / 600; puslapio antraštė – 20 px / 600.
+- Skydelio sekcijos antraštė – 14 px / 600; skydelio pavadinimas – 14 px / 600; puslapio antraštė – 20 px / 600.
+- Įrankių juostos užrašai – 12 px / 500, ikonėlės – 22 px. Mažiau nei 12 px nenaudoti.
 
 ### Tarpai, dydžiai, kampai
 
@@ -61,6 +63,9 @@ tekstas ant gintaro 8.6:1; valdiklių kraštai ≥ 3:1. Naują spalvų porą pri
 
 - Trukmės: `--dur-fast` 150 ms (hover), `--dur` 200 ms (skydeliai, jungikliai), `--dur-slow` 250 ms (lapo atidarymas).
 - Kreivė: `--ease`. Animuojama tik `opacity` ir `transform` (ir spalvos). Dekoratyvių animacijų nėra.
+- Paspaudimo atsakas – visiems mygtukams vienodas: `transform: scale(var(--press-scale))` (.97), ikonėlių mygtukams .92.
+- Grojant video niekas neanimuojama, išskyrus laiko juostos žymeklį (tik `transform`, per `requestAnimationFrame`,
+  be React perpiešimo). Tempiant skydelio kraštą išdėstymo animacija išjungiama (`.is-resizing`).
 - `prefers-reduced-motion: reduce` – trukmės tampa 0 (žetonuose ir `base.css`).
 
 ## 3. Studijos išdėstymas
@@ -79,8 +84,20 @@ tekstas ant gintaro 8.6:1; valdiklių kraštai ≥ 3:1. Naują spalvų porą pri
 ```
 
 - Visas langas (`100dvh`), puslapis neslenka – slenka tik nustatymų skydelis ir laiko juosta.
-- **Įrankiai** (kairė) sugrupuoti: Medžiaga, AI kūrimas | Stilius, Titrai, Tekstai, Efektai | Intarpai, Įgarsinimas,
+- **Peržiūra:** viršuje viena kompaktiška eilutė (36 px): rodiniai (Stilius / Peržiūra / Galutinis) kairėje,
+  mastelis („Pritaikyti“ su tikru procentu, 50 / 75 / 100 % – 1 video pikselis = 1 ekrano pikselis) ir darbo režimas
+  dešinėje. Video – `object-fit: contain`, proporcijos išlaikomos. Didesnis už zoną – slenkama.
+- **Darbo režimas** (mygtukas peržiūroje arba klavišas **F**, išeiti – F / Esc): paslepia abu šoninius skydelius.
+- **Tempiami dydžiai:** nustatymų skydelio plotis 280–560 px, laiko juostos aukštis 112–360 px (pelė, rodyklės,
+  dukart spustelėjus – numatytasis). Prisimenama naršyklėje (`studio_*` localStorage). CSS apriboja: skydelis ≤ 42 vw,
+  laiko juosta ≤ 45 dvh.
+- **Įrankiai** (kairė, 80 px) sugrupuoti: Medžiaga, AI kūrimas | Stilius, Titrai, Tekstai, Efektai | Intarpai, Įgarsinimas,
   Muzika, Tempas | AI režisierius. Taškas prie įrankio – jame kažkas įjungta. Pavadinimus galima paslėpti.
+  Aktyvus įrankis – `--accent-soft` fonas, gintaro ikonėlė ir 3 px šoninė linija. Patarimas – pavadinimas ir trumpas
+  paaiškinimas. 1366 × 768 ekrane visi įrankiai telpa be slinkimo.
+- **Laiko juosta:** liniuotė (spustelėjus / tempiant – peršokama), atkūrimo žymeklis su laiku, mastelis (−/+, slankiklis,
+  „Pritaikyti visą juostą“), klipo trukmė „3,5 s“. Pasirinktas klipas – 2 px gintaro kontūras. Tempiant rodoma gintaro
+  linija ten, kur klipas bus padėtas; klaviatūra: ← → – kitas klipas, Alt + ← → – perkelti.
 - **Nustatymai** (dešinė) rodo pasirinktą įrankį, paspaustą klipą („Klipas“) arba „Eksportas“. Tą patį įrankį
   paspaudus dar kartą – skydelis suskleidžiamas.
 - **Eksportuoti** visada matomas juostoje. Peržiūra – antrinis veiksmas šalia.
@@ -107,12 +124,17 @@ Bendri komponentai – `web/src/ui/index.jsx`, stiliai – `web/src/ui/component
 | `Slider` | Skaičius su rodoma reikšme; į serverį – tik atleidus |
 | `ErrorAlert`, `Toast`, `EmptyState` | Klaida, trumpas patvirtinimas, tuščia būsena |
 | `UserMenu` | Paskyros meniu (`web/src/ui/UserMenu.jsx`) |
+| `InfoTip` | Papildomas paaiškinimas informacinėje ikonėlėje (užvedus, fokusavus, paspaudus) – vietoje ilgų užuominų |
+| `Collapsible` | Išskleidžiama skydelio sekcija; būsena prisimenama |
+| `Dropdown` | Kompaktiškas pasirinkimas meniu (pvz. peržiūros mastelis) |
+| `ResizeHandle` | Tempiama skydelio riba (pelė, lietimas, klaviatūra) |
+| `usePref` | Studijos išdėstymo nuostata naršyklėje (pločiai, mastelis) |
 
 **Būsenos – privalomos kiekvienam valdikliui:** hover, active, selected (`.on` / `aria-pressed` / `aria-current`),
 focus (`:focus-visible` – gintaro žiedas), disabled (45 % permatomumas, `not-allowed`), loading (`Button loading`),
 error (`aria-invalid="true"`, `ErrorAlert`).
 
-**Ikonėlės:** tik `lucide-react`. 16 px mygtukuose, 18–20 px įrankių juostoje. **Emoji vietoje ikonėlių nenaudoti**
+**Ikonėlės:** tik `lucide-react`. 16 px mygtukuose, 22 px įrankių juostoje. **Emoji vietoje ikonėlių nenaudoti**
 (nei mygtukuose, nei antraštėse, nei pranešimuose).
 
 **Patarimai (tooltips):** `data-tip="…"` atributas (CSS, be JS); `data-tip-pos="right"` – įrankių juostai.
@@ -122,7 +144,9 @@ Kiekvienas mygtukas tik su ikonėle privalo turėti patarimą.
 
 - Skydelyje `.card` tampa plokščia sekcija; sekcijas skiria 1 px linija (`studio.css`). Naujame kode naudoti
   `Group` (`studio/Panels.jsx`) – antraštė, trumpa užuomina, turinys.
-- Užuomina – vienas sakinys. Ilgi paaiškinimai – nereikalingi.
+- `Group` su antrašte – išskleidžiama sekcija (`Collapsible`); `hint` rodomas informacinėje ikonėlėje, ne tekstu.
+- Matomas tekstas – tik tai, ko reikia veiksmui. Paaiškinimai – `InfoTip` (prie antraštės ar `Switch info=…`);
+  `Switch desc` – tik būsenai ar įspėjimui.
 - Formos: etiketė virš lauko (`.field label`), vienas stulpelis.
 
 ## 6. CSS taisyklės

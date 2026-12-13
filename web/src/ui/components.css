@@ -15,7 +15,7 @@
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 .btn:hover { background: var(--bg-3); }
-.btn:active { transform: translateY(1px); }
+.btn:active { transform: scale(var(--press-scale)); }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; transform: none; }
 .btn svg { flex: none; width: 16px; height: 16px; }
 .btn.small { height: var(--h-sm); padding: 0 var(--sp-3); gap: 6px; }
@@ -43,11 +43,12 @@ a.btn { text-decoration: none; }
   display: inline-grid; place-items: center; flex: none;
   width: var(--h-md); height: var(--h-md); padding: 0;
   border: 0; border-radius: var(--r-md); background: transparent; color: var(--text-2); cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 .icon-btn:hover { background: var(--bg-2); color: var(--text-1); }
+.icon-btn:active { transform: scale(.92); }
 .icon-btn.on, .icon-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
-.icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+.icon-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 .icon-btn.sm { width: var(--h-sm); height: var(--h-sm); }
 .icon-btn.danger:hover { color: var(--danger); background: var(--danger-soft); }
 .icon-btn svg { width: 18px; height: 18px; }
@@ -71,6 +72,35 @@ a.btn { text-decoration: none; }
 [data-tip-pos="right"]:hover::after, [data-tip-pos="right"]:focus-visible::after { transform: translate(0, -50%); }
 [data-tip-pos="top"]::after { top: auto; bottom: calc(100% + 6px); }
 @media (hover: none) { [data-tip]::after { display: none; } }
+
+/* Informacinė ikonėlė ir jos paaiškinimas (InfoTip) */
+.info-tip { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 2px; padding: 0; vertical-align: -5px; flex: none;
+  border: 0; border-radius: var(--r-full); background: transparent; color: var(--text-3); cursor: help;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.info-tip:hover, .info-tip[aria-describedby] { color: var(--text-1); background: var(--bg-3); }
+.info-tip svg { width: 14px; height: 14px; }
+.info-pop { position: fixed; z-index: var(--z-tooltip); width: max-content; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md);
+  background: var(--bg-3); color: var(--text-1); box-shadow: var(--shadow-pop); pointer-events: none;
+  font-size: var(--fs-sm); font-weight: var(--fw-regular); line-height: 1.45; animation: fade-in var(--dur-fast) var(--ease); }
+
+/* Išskleidžiamas pasirinkimas (Dropdown) */
+.dropdown { position: relative; }
+.dropdown-btn { font-variant-numeric: tabular-nums; color: var(--text-1); }
+.dropdown-btn svg { width: 14px; height: 14px; color: var(--text-3); transition: transform var(--dur) var(--ease); }
+.dropdown-btn[aria-expanded="true"] { background: var(--bg-2); }
+.dropdown-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.dropdown-menu { right: 0; top: calc(100% + 4px); }
+
+/* Tempiama skydelio riba (ResizeHandle) */
+.resize-handle { position: absolute; z-index: 6; touch-action: none; }
+.resize-handle.x { top: 0; bottom: 0; left: 0; width: 8px; cursor: col-resize; }
+.resize-handle.y { left: 0; right: 0; top: -4px; height: 8px; cursor: row-resize; }
+.resize-handle::after { content: ""; position: absolute; background: var(--accent); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+.resize-handle.x::after { top: 0; bottom: 0; left: 0; width: 2px; }
+.resize-handle.y::after { left: 0; right: 0; top: 3px; height: 2px; }
+.resize-handle:hover::after { opacity: .6; transition-delay: 120ms; }
+.resize-handle:active::after, .resize-handle:focus-visible::after { opacity: 1; }
+.resize-handle:focus-visible { box-shadow: none; }
 
 /* ---------- Įvesties laukai ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--sp-4); }
@@ -101,20 +131,22 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
   display: inline-flex; align-items: center; gap: 6px; height: var(--h-sm); padding: 0 var(--sp-3);
   border: 1px solid var(--border-strong); border-radius: var(--r-full); background: transparent;
   color: var(--text-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); white-space: nowrap; cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
+.chip:active { transform: scale(var(--press-scale)); }
 .chip:hover { color: var(--text-1); background: var(--bg-2); }
 .chip.on { background: var(--accent-soft); border-color: transparent; color: var(--accent-text); }
-.chip:disabled { opacity: .45; cursor: not-allowed; }
+.chip:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 
 /* segmentuotas valdiklis (pvz. peržiūros režimai) */
 .segmented { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r-md); background: var(--bg-2); }
 .segmented button {
   height: var(--h-sm); padding: 0 var(--sp-3); border: 0; border-radius: var(--r-sm); background: transparent;
   color: var(--text-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 .segmented button:hover { color: var(--text-1); }
+.segmented button:active { transform: scale(var(--press-scale)); }
 .segmented button[aria-pressed="true"] { background: var(--bg-3); color: var(--text-1); }
 .segmented svg { width: 14px; height: 14px; }
 
@@ -144,11 +176,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .tile { padding: 0; border: 0; background: none; text-align: center; cursor: pointer; color: inherit; }
 .tile .img {
   position: relative; aspect-ratio: 9 / 16; overflow: hidden; border-radius: var(--r-md); background: var(--bg-2);
-  box-shadow: inset 0 0 0 1px var(--border); transition: box-shadow var(--dur-fast) var(--ease);
+  box-shadow: inset 0 0 0 1px var(--border); transition: box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 .tiles.small .tile .img { aspect-ratio: 1; }
 .tile .img img { width: 100%; height: 100%; object-fit: cover; transition: opacity var(--dur) var(--ease); }
 .tile:hover .img { box-shadow: inset 0 0 0 1px var(--text-3); }
+.tile:active .img { transform: scale(var(--press-scale)); }
 .tile.on .img { box-shadow: 0 0 0 2px var(--accent); }
 .tile:focus-visible { box-shadow: none; }
 .tile:focus-visible .img { box-shadow: var(--focus-ring); }
@@ -217,8 +250,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .menu { position: absolute; z-index: var(--z-sheet); min-width: 200px; padding: var(--sp-1); border-radius: var(--r-lg);
   background: var(--bg-2); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop); animation: pop-in var(--dur-fast) var(--ease); }
 .menu-item { display: flex; align-items: center; gap: var(--sp-2); width: 100%; height: var(--h-md); padding: 0 var(--sp-3);
-  border: 0; border-radius: var(--r-md); background: transparent; color: var(--text-1); font-size: var(--fs-sm); text-align: left; cursor: pointer; text-decoration: none; }
+  border: 0; border-radius: var(--r-md); background: transparent; color: var(--text-1); font-size: var(--fs-sm); text-align: left; cursor: pointer; text-decoration: none;
+  transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
 .menu-item:hover { background: var(--bg-3); }
+.menu-item:active { background: var(--bg-3); transform: scale(.99); }
+.menu-item svg.invisible { visibility: hidden; }
 .menu-item svg { width: 16px; height: 16px; color: var(--text-2); }
 .menu-item.danger, .menu-item.danger svg { color: var(--danger); }
 .menu-sep { height: 1px; margin: var(--sp-1) 0; background: var(--border-strong); }

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api, fileUrl, upload } from "./api.js";
+import { InfoTip } from "./ui/index.jsx";
 
 // 🪟 „Fonas viršuje“: viršuje – sava nuotrauka ar video, apačioje – reelsas. Čia tik rodoma ir keičiama padėtis;
 // galutinį vaizdą (tą patį peržiūroje ir eksporte) sudeda serveris.
@@ -131,14 +132,15 @@ export function SplitLayoutCard({ id, s, set, onProject, setError, onEdit }) {
   const on = c.on && !!c.file;
   return (
     <div className="section card">
-      <h3 style={{ marginTop: 0 }}>Išdėstymas</h3>
+      <h3 style={{ marginTop: 0 }}>Išdėstymas
+        <InfoTip>Viršuje – jūsų pasirinkta nuotrauka ar video (kartojamas be garso), apačioje – reelsas su originaliu
+        garsu. Titrai – virš abiejų.</InfoTip></h3>
       <div className="chips">
         <button type="button" className={"chip" + (!on ? " on" : "")} onClick={() => on && put({ on: false })}>Visas kadras</button>
         <button type="button" className={"chip" + (on ? " on" : "")}
                 onClick={() => (c.file ? put({ on: true }) : file.current && file.current.click())}>Fonas viršuje</button>
       </div>
-      <div className="hint">Viršuje – jūsų pasirinkta nuotrauka ar video (kartojamas be garso), apačioje – reelsas su originaliu
-        garsu. Titrai – virš abiejų. Tik 9:16 formatui.</div>
+      <div className="hint">„Fonas viršuje“ – tik 9:16 formatui.</div>
       <input ref={file} type="file" accept="image/*,video/*" hidden onChange={e => pick(e.target.files[0])} />
       {busy !== null && <div className="hint">Įkeliama… {Math.round(busy * 100)}%</div>}
       {c.file && (

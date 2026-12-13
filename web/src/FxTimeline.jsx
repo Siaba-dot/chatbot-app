@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { api, fileUrl, waitJob } from "./api.js";
 import { AccentEditor, TEXT_KINDS } from "./Accents3D.jsx";
 import OfficeFxEditor from "./OfficeFxEditor.jsx";
+import { InfoTip } from "./ui/index.jsx";
 
 // 🎯 Efektai laiko juostoje: vartotojas pasirenka efektą ir vietą peržiūroje, pamato trumpą peržiūrą ir tik tada
 // pritaiko. Kiekvieną efektą galima pašalinti atskirai.
@@ -65,16 +66,13 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
 
   return (
     <div className="section card">
-      <h3 style={{ marginTop: 0 }}>Efektai ir akcentai laiko juostoje</h3>
-      <div className="hint" style={{ marginBottom: 8 }}>
-        Sustabdykite peržiūrą norimoje vietoje, pasirinkite efektą ir pažiūrėkite, kaip jis atrodys – tik tada pritaikykite.
-        {items.length > 0 && " Kai efektai sudėti čia, automatinis grafikos parinkimas nenaudojamas."}
-      </div>
+      <h3 style={{ marginTop: 0 }}>Efektai laiko juostoje
+        <InfoTip>Sustabdykite peržiūrą norimoje vietoje, pasirinkite efektą ir pažiūrėkite, kaip jis atrodys – tik tada pritaikykite.</InfoTip></h3>
+      {items.length > 0 && <div className="hint" style={{ marginBottom: 8 }}>Automatinis grafikos parinkimas išjungtas.</div>}
       {scr.kinds.length > 0 && (
         <div style={{ marginBottom: 12 }}>
-          <b>3D efektai</b>
-          <div className="hint">Sustabdykite peržiūrą ten, kur norite efekto, ir spustelėkite jį – efektas
-            pridedamas toje vietoje ir iškart parodomas su jūsų vaizdu. Trukmę galite pakeisti žemiau.</div>
+          <b>3D efektai<InfoTip>Sustabdykite peržiūrą ten, kur norite efekto, ir spustelėkite jį – efektas
+            pridedamas toje vietoje ir iškart parodomas su jūsų vaizdu. Trukmę galite pakeisti žemiau.</InfoTip></b>
           <div className="fx3d-grid">
             {scr.kinds.map(k => (
               <button key={k} type="button" className="fx3d-tile" disabled={!!busy || !hasPreview} onClick={() => addScreen(k)}

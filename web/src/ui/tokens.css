@@ -7,7 +7,8 @@
   color-scheme: dark;
 
   /* ---- Paviršiai: grafitas → antracitas (tamsiausias – drobė po video) ---- */
-  --bg-0: #0C0D10;          /* programos fonas, peržiūros drobė, įvesties laukai */
+  --bg-canvas: #090A0C;     /* peržiūros darbo zona – tamsiausia, kad video išsiskirtų */
+  --bg-0: #0C0D10;          /* programos fonas, įvesties laukai */
   --bg-1: #131418;          /* skydeliai: juosta, įrankiai, nustatymai, laiko juosta */
   --bg-2: #1A1C21;          /* pakeltas: mygtukai, kortelės, užvedus */
   --bg-3: #22252B;          /* paspaustas / pasirinktas antrinis */
@@ -83,13 +84,15 @@
   --dur: 200ms;
   --dur-slow: 250ms;
   --ease: cubic-bezier(.2, 0, 0, 1);
+  --press-scale: .97;       /* paspaudimo atsakas – visiems mygtukams vienodas */
 
   /* ---- Studijos išdėstymas ---- */
   --bar-h: 52px;
-  --rail-w: 72px;
+  --rail-w: 80px;
   --rail-w-collapsed: 56px;
   --inspector-w: 360px;
   --timeline-h: 148px;
+  --stage-bar-h: 36px;      /* peržiūros įrankių eilutė (rodiniai, mastelis, darbo režimas) */
   --z-sticky: 10;
   --z-sheet: 40;
   --z-modal: 60;

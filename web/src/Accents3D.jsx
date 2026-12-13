@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { X } from "lucide-react";
 import { api, fileUrl, waitJob } from "./api.js";
+import { InfoTip } from "./ui/index.jsx";
 
 // ✨ 3D akcentai: pasiūlymai pagal klipo turinį (žodis / detalė / rezultatas), peržiūra vienu paspaudimu,
 // kitas variantas, vietos, dydžio, spalvos, pradžios ir trukmės keitimas.
@@ -155,12 +156,9 @@ export default function Accents3D({ id, opts, s, set, hasPreview, previewSrc, se
 
   return (
     <div className="section card">
-      <h3 style={{ marginTop: 0 }}>3D akcentai</h3>
-      <div className="hint" style={{ marginBottom: 8 }}>
-        Studija pažiūri į jūsų klipą ir pasiūlo tūrinių elementų tiksliai tuo metu, kai jie prasmingi:
-        pabrėžtas žodis ar skaičius iškyla iš titrų, rodyklė, žiedas ar kortelė pasiekia rodomą detalę, o rezultatas
-        atsiskleidžia kadrui keičiantis. Veidai, titrai ir veiksmas lieka matomi.
-      </div>
+      <h3 style={{ marginTop: 0 }}>3D akcentai
+        <InfoTip>Studija pažiūri į jūsų klipą ir pasiūlo tūrinių elementų tiksliai tuo metu, kai jie prasmingi:
+        pabrėžtas žodis ar skaičius iškyla iš titrų, rodyklė, žiedas ar kortelė pasiekia rodomą detalę. Veidai, titrai ir veiksmas lieka matomi.</InfoTip></h3>
       {!hasPreview ? (
         <p className="hint">Pirmiausia sukurkite peržiūrą (Peržiūra) – akcentai parenkami pagal sumontuotą video.</p>
       ) : (

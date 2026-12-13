@@ -5,7 +5,7 @@ import { api, fileUrl, upload, waitJob } from "./api.js";
 import Recorder from "./Recorder.jsx";
 import Trimmer from "./Trimmer.jsx";
 import ClipSound from "./ClipSound.jsx";
-import { ErrorAlert, IconButton, Toast } from "./ui/index.jsx";
+import { ErrorAlert, IconButton, ResizeHandle, Toast, usePref } from "./ui/index.jsx";
 import { X } from "lucide-react";
 import { Stage, StudioBar, TabBar, ToolRail, TOOL_TITLE } from "./studio/StudioParts.jsx";
 import Timeline from "./studio/Timeline.jsx";
@@ -22,6 +22,10 @@ const PANELS = {
 const isCompact = () => { try { return window.matchMedia("(max-width: 1023px)").matches; } catch (e) { return false; } };
 const readPref = k => { try { return localStorage.getItem("studio_" + k) === "1"; } catch (e) { return false; } };
 const writePref = (k, v) => { try { localStorage.setItem("studio_" + k, v ? "1" : "0"); } catch (e) { /* privatus langas */ } };
+// Tempiamų skydelių ribos (px); null – numatytasis dydis pagal ekraną (tokens.css)
+const INSPECTOR_W = [280, 560];
+const TIMELINE_H = [112, 360];
+const typing = e => { const t = e.target; return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); };
 
 export default function Editor({ id, user, onLogout }) {
   const [proj, setProj] = useState(null);
@@ -32,6 +36,11 @@ export default function Editor({ id, user, onLogout }) {
   const [selected, setSelected] = useState(null);    // pasirinktas klipas laiko juostoje
   const [inspectorOpen, setInspectorOpen] = useState(() => !isCompact());
   const [railMin, setRailMin] = useState(() => readPref("rail_min"));
+  const [focus, setFocus] = useState(false);              // darbo režimas: abu šoniniai skydeliai paslėpti
+  const [zoom, setZoom] = usePref("zoom", "fit");          // peržiūros mastelis: fit | 0.5 | 0.75 | 1
+  const [inspW, setInspW] = usePref("inspector_w", null);  // nustatymų skydelio plotis (tempiamas)
+  const [tlH, setTlH] = usePref("timeline_h", null);       // laiko juostos aukštis (tempiamas)
+  const playerRef = useRef(null);                          // matomas grotuvas (peržiūra / galutinis) – laiko juostos žymekliui
   const [saving, setSaving] = useState(false);       // nustatymai dar nenusiųsti į serverį
   const [job, setJob] = useState(null);
   const [uploads, setUploads] = useState([]);
@@ -63,6 +72,17 @@ export default function Editor({ id, user, onLogout }) {
   }, [id]);
 
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(""), 2600); return () => clearTimeout(t); } }, [toast]);
+
+  // F – darbo režimas (paslėpti / rodyti abu šoninius skydelius); Escape – išeiti iš jo
+  useEffect(() => {
+    const onKey = e => {
+      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || isCompact()) return;
+      if (e.key === "f" || e.key === "F") { e.preventDefault(); setFocus(f => !f); }
+      else if (e.key === "Escape") setFocus(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // ---------- nustatymai: keičiam vietoje, į serverį – po akimirkos ----------
   function set(patch) {
@@ -337,7 +357,7 @@ export default function Editor({ id, user, onLogout }) {
   }, [proj, selected, tool]);
 
   // ---------- skydeliai ----------
-  function openTool(k) { setTool(k); setInspectorOpen(true); setError(""); }
+  function openTool(k) { setTool(k); setInspectorOpen(true); setFocus(false); setError(""); }
   function onTool(k) {  // tas pats įrankis dar kartą – suskleidžia skydelį (kaip Figma / VS Code)
     if (k === tool && inspectorOpen) { setInspectorOpen(false); return; }
     if (k !== "clip") setSelected(null);
@@ -387,24 +407,35 @@ export default function Editor({ id, user, onLogout }) {
   };
 
   return (
-    <div className={"studio" + (railMin ? " rail-min" : "") + (inspectorOpen ? "" : " inspector-off")}>
+    <div className={"studio" + (railMin ? " rail-min" : "") + (inspectorOpen ? "" : " inspector-off") + (focus ? " focus" : "")}
+         style={{ ...(inspW ? { "--inspector-w": inspW + "px" } : {}), ...(tlH ? { "--timeline-h": tlH + "px" } : {}) }}>
       <StudioBar proj={proj} user={user} saving={saving} job={job} hasClips={hasClips}
         title={GENERIC_TITLE.test(proj.title) ? "" : proj.title} onRename={rename}
         onPreview={() => run("preview")} onExport={exportVideo} onStop={stopJob} onDelete={removeProject} onLogout={onLogout}
-        inspectorOpen={inspectorOpen} toggleInspector={() => setInspectorOpen(!inspectorOpen)} previewReady={!!out.preview} />
+        inspectorOpen={inspectorOpen && !focus} previewReady={!!out.preview}
+        toggleInspector={() => { if (focus) { setFocus(false); setInspectorOpen(true); } else setInspectorOpen(!inspectorOpen); }} />
 
       <ToolRail tool={tool} onTool={onTool} hasClips={hasClips} marks={marks} collapsed={railMin}
                 onCollapse={() => { setRailMin(!railMin); writePref("rail_min", !railMin); }} />
 
       <Stage id={id} proj={proj} s={s} show={show} setShow={setShow} job={job} live={live} autoplay={autoplay}
-             previewVideo={previewVideo} setLayout={setLayout} onStop={stopJob} />
+             previewVideo={previewVideo} playerRef={playerRef} setLayout={setLayout} onStop={stopJob}
+             zoom={zoom} setZoom={setZoom} focus={focus} onFocus={() => setFocus(!focus)} />
 
       <Timeline id={id} proj={proj} s={s} uploads={uploads} selected={selected} onSelect={selectClip}
         onReorder={async order => { try { setProj(await api(`/projects/${id}/clips/order`, { method: "PUT", body: { order } })); setLines(null); } catch (e) { setError(e.message); } }}
-        addFiles={addFiles} pickFiles={pickFiles} onRecord={() => setRecording(true)} compact={isCompact()} />
+        addFiles={addFiles} pickFiles={pickFiles} onRecord={() => setRecording(true)} playerRef={playerRef} onSeek={out.preview ? seek : null} />
+      <div className="tl-resize hide-compact">
+        <ResizeHandle axis="y" label="Laiko juostos aukštis" value={tlH || (window.innerWidth < 1366 ? 132 : 148)}
+                      min={TIMELINE_H[0]} max={TIMELINE_H[1]} onChange={setTlH} onReset={() => setTlH(null)} />
+      </div>
 
       <div className="sheet-backdrop" onClick={() => setInspectorOpen(false)} aria-hidden />
-      <aside className="s-inspector" aria-label="Nustatymai" aria-hidden={!inspectorOpen || undefined}>
+      <aside className="s-inspector" aria-label="Nustatymai" aria-hidden={!inspectorOpen || focus || undefined}>
+        <div className="insp-resize hide-compact">
+          <ResizeHandle axis="x" label="Nustatymų skydelio plotis" value={inspW || (window.innerWidth < 1366 ? 320 : 360)}
+                        min={INSPECTOR_W[0]} max={INSPECTOR_W[1]} onChange={setInspW} onReset={() => setInspW(null)} />
+        </div>
         <div className="insp-head">
           <h2>{TOOL_TITLE[tool]}</h2>
           <IconButton icon={X} label="Uždaryti" onClick={() => setInspectorOpen(false)} />

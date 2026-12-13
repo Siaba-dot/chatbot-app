@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { api, fileUrl, upload } from "./api.js";
+import { InfoTip } from "./ui/index.jsx";
 
 // 🏷 Mano logotipai: kai video ištariate pavadinimą (pvz. „ChatGPT“), kadre iššoka to įrankio logotipas.
 // Logotipų failus vartotojas įkelia pats (oficialius) – studija svetimų prekių ženklų neplatina.
@@ -34,15 +35,12 @@ export default function LogoMentions({ on, onToggle, setError, setToast }) {
   return (
     <div className="section card">
       <div className="row" style={{ alignItems: "center", gap: 8 }}>
-        <h3 style={{ margin: 0 }}>Logotipai, kai juos paminite</h3><span className="spacer" />
+        <h3 style={{ margin: 0 }}>Logotipai, kai juos paminite
+          <InfoTip>Kai ištariate žodį (pvz. „ChatGPT“), tą akimirką iššoka logotipas. Įkelkite oficialų PNG su permatomu fonu.
+          Žodžiai atpažįstami ir su galūnėmis: „automatizav“ tinka „automatizavimas“.</InfoTip></h3><span className="spacer" />
         <label className="row" style={{ gap: 6, alignItems: "center", cursor: "pointer" }}>
           <input type="checkbox" checked={!!on} onChange={e => onToggle(e.target.checked)} /> Įjungta
         </label>
-      </div>
-      <div className="hint" style={{ marginTop: 6 }}>
-        Kai video ištariate žodį (pvz. „ChatGPT“, „Claude“, „automatizavimas“), tą akimirką iššoka ir apsisuka
-        logotipas. Įkelkite <b>oficialų</b> logotipo failą (PNG su permatomu fonu – iš įrankio svetainės „Brand“ /
-        „Press“ skilties). Žodžiai atpažįstami ir su galūnėmis: „automatizav“ tinka „automatizavimas“, „automatizavimui“.
       </div>
 
       {list.length > 0 && (
