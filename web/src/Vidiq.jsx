@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
+import { ChartColumn, Clapperboard, Copy, ExternalLink, Flame, Lightbulb, Link2, Timer } from "lucide-react";
 import { api } from "./api.js";
+import { Button } from "./ui/index.jsx";
 
-// 🔗 vidIQ su vartotojo API raktu: prijungimas, kreditai, populiarūs Reels / TikTok, kabliuko įvertinimas.
+// vidIQ su vartotojo API raktu: prijungimas, kreditai, populiarūs Reels / TikTok, kabliuko įvertinimas.
 // Raktą tikrina ir saugo serveris; naršyklė rodo tik paskutines 4 raides.
 
 function useVidiq() {
@@ -29,7 +31,7 @@ export function VidiqConnect({ st, setSt, setError, setToast }) {
     try {
       const r = await api("/vidiq", { method: "PUT", body: { key } });
       setSt({ ...st, connected: true, hint: r.hint }); setBal(r.balance); setKey("");
-      setToast("vidIQ prijungtas 🔗");
+      setToast("vidIQ prijungtas");
     } catch (e) { setError(e.message); }
     setBusy(false);
   }
@@ -40,11 +42,11 @@ export function VidiqConnect({ st, setSt, setError, setToast }) {
 
   if (!st) return null;
   if (st.connected) return (
-    <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-      <span className="hint">🔗 vidIQ prijungtas (raktas {st.hint})</span>
+    <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center", flexWrap: "wrap" }}>
+      <span className="hint vidiq-line"><Link2 size={14} aria-hidden /> vidIQ prijungtas (raktas {st.hint})</span>
       <Credits b={bal} />
       <span className="spacer" />
-      <button className="btn small ghost" onClick={disconnect}>Atjungti</button>
+      <Button variant="ghost" size="small" onClick={disconnect}>Atjungti</Button>
     </div>
   );
   return (
@@ -54,10 +56,10 @@ export function VidiqConnect({ st, setSt, setError, setToast }) {
         įklijuokite čia. Raktas leidžia tik skaityti duomenis, jį bet kada galite atšaukti. Užklausos naudoja jūsų vidIQ
         plano kreditus (paieška – 5 kreditai, likučio patikra nemokama).
       </div>
-      <form className="row" style={{ gap: 6, flexWrap: "nowrap", marginTop: 6 }} onSubmit={e => { e.preventDefault(); connect(); }}>
+      <form className="row" style={{ gap: "var(--sp-2)", flexWrap: "nowrap", marginTop: "var(--sp-2)" }} onSubmit={e => { e.preventDefault(); connect(); }}>
         <input className="input" type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)}
                placeholder="vidIQ API raktas" />
-        <button className="btn accent" disabled={busy || key.trim().length < 16}>{busy ? "Tikrinama…" : "Prijungti"}</button>
+        <Button type="submit" loading={busy} disabled={busy || key.trim().length < 16}>{busy ? "Tikrinama…" : "Prijungti"}</Button>
       </form>
     </div>
   );
@@ -78,34 +80,34 @@ export function VidiqTrends({ niche, setError, setToast }) {
   }
   const card = (it, p) => (
     <div className="vidiq-item" key={p + it.handle + it.url}>
-      <div className="row" style={{ gap: 6, alignItems: "baseline" }}>
+      <div className="row" style={{ gap: "var(--sp-2)", alignItems: "baseline" }}>
         <b>@{it.handle}</b><span className="hint">{p === "instagram" ? "Instagram" : "TikTok"}</span>
         <span className="spacer" />
         {it.views && <span className="hint">{it.views} perž.{it.ratio ? ` · ×${Math.round(it.ratio)} daugiau nei įprastai` : ""}</span>}
       </div>
-      {it.concept && <div>💡 {it.concept}</div>}
-      {(it.hook || it.hook_text) && <div>⏱ <b>Pirmos 3 s:</b> {it.hook}{it.hook_text ? ` – užrašas „${it.hook_text}“` : ""}</div>}
-      {it.format && <div className="hint">🎬 {it.format}</div>}
-      <div className="row" style={{ gap: 6, marginTop: 4 }}>
-        {it.url && <a className="btn small ghost" href={it.url} target="_blank" rel="noopener noreferrer">Atidaryti ↗</a>}
-        <button className="btn small ghost" onClick={() => {
+      {it.concept && <div className="vidiq-line"><Lightbulb size={14} aria-hidden /> {it.concept}</div>}
+      {(it.hook || it.hook_text) && <div className="vidiq-line"><Timer size={14} aria-hidden /> <span><b>Pirmos 3 s:</b> {it.hook}{it.hook_text ? ` – užrašas „${it.hook_text}“` : ""}</span></div>}
+      {it.format && <div className="hint vidiq-line"><Clapperboard size={14} aria-hidden /> {it.format}</div>}
+      <div className="row" style={{ gap: "var(--sp-2)", marginTop: "var(--sp-1)" }}>
+        {it.url && <a className="btn small ghost" href={it.url} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden /> Atidaryti</a>}
+        <Button variant="ghost" size="small" icon={Copy} onClick={() => {
           navigator.clipboard && navigator.clipboard.writeText([it.concept, it.hook, it.hook_text].filter(Boolean).join("\n"));
-          setToast("Idėja nukopijuota 📋");
-        }}>📋 Kopijuoti idėją</button>
+          setToast("Idėja nukopijuota");
+        }}>Kopijuoti idėją</Button>
       </div>
     </div>
   );
   return (
     <div className="vidiq-box">
-      <h4 style={{ margin: "0 0 6px" }}>🔥 Kas dabar populiaru jūsų srityje (vidIQ)</h4>
+      <h4 className="vidiq-line" style={{ margin: "0 0 var(--sp-2)" }}><Flame size={16} aria-hidden /> Kas dabar populiaru jūsų srityje (vidIQ)</h4>
       <VidiqConnect st={st} setSt={setSt} setError={setError} setToast={setToast} />
       {st && st.connected && (
         <>
-          <form className="row" style={{ gap: 6, flexWrap: "nowrap", marginTop: 8 }} onSubmit={e => { e.preventDefault(); search(); }}>
+          <form className="row" style={{ gap: "var(--sp-2)", flexWrap: "nowrap", marginTop: "var(--sp-2)" }} onSubmit={e => { e.preventDefault(); search(); }}>
             <input className="input" value={q} maxLength={200} onChange={e => setQ(e.target.value)} placeholder="pvz. manikiūro salonas" />
-            <button className="btn gold" disabled={busy || !q.trim()}>{busy ? "Ieškoma…" : "Rasti (5 kr.)"}</button>
+            <Button type="submit" variant="accent" loading={busy} disabled={busy || !q.trim()}>{busy ? "Ieškoma…" : "Rasti (5 kr.)"}</Button>
           </form>
-          <div className="hint" style={{ marginTop: 4 }}>Reels ir TikTok iš paskutinių 30 d., kurie surinko daug daugiau peržiūrų nei įprastai tos paskyros video.</div>
+          <div className="hint" style={{ marginTop: "var(--sp-1)" }}>Reels ir TikTok iš paskutinių 30 d., kurie surinko daug daugiau peržiūrų nei įprastai tos paskyros video.</div>
           {res && ["instagram", "tiktok"].map(p => (res[p] || []).map(it => card(it, p)))}
           {res && !(res.instagram || []).length && !(res.tiktok || []).length && <div className="hint">Nieko nerasta – pabandykite platesnę sritį (pvz. „manikiūras“).</div>}
         </>
@@ -120,17 +122,17 @@ export function HookScore({ text, setError }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => setScore(null), [text]);
   if (!st) return null;
-  if (!st.connected) return <div className="hint">📊 Kabliuką galite įvertinti su vidIQ – prijunkite jį skiltyje „🔍 Populiaraus video analizė“.</div>;
+  if (!st.connected) return <div className="hint">Kabliuką galite įvertinti su vidIQ – prijunkite jį skiltyje „Populiaraus video analizė“.</div>;
   async function run() {
     setBusy(true);
     try { setScore((await api("/vidiq/hook_score", { method: "POST", body: { text } })).score); }
     catch (e) { setError(e.message); }
     setBusy(false);
   }
-  const tone = score == null ? "" : score >= 75 ? "Stiprus kabliukas 💪" : score >= 50 ? "Vidutinis – galima stipriau" : "Silpnas – pabandykite kitaip";
+  const tone = score == null ? "" : score >= 75 ? "Stiprus kabliukas" : score >= 50 ? "Vidutinis – galima stipriau" : "Silpnas – pabandykite kitaip";
   return (
-    <div className="row" style={{ gap: 8, alignItems: "center" }}>
-      <button className="btn small ghost" disabled={busy || !text.trim()} onClick={run}>{busy ? "Vertinama…" : "📊 Įvertinti su vidIQ (5 kr.)"}</button>
+    <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center" }}>
+      <Button variant="ghost" size="small" icon={ChartColumn} loading={busy} disabled={busy || !text.trim()} onClick={run}>{busy ? "Vertinama…" : "Įvertinti su vidIQ (5 kr.)"}</Button>
       {score != null && <span><b>{score}/100</b> <span className="hint">{tone}</span></span>}
     </div>
   );
