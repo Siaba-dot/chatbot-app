@@ -11,6 +11,7 @@ import LogoMentions from "../LogoMentions.jsx";
 import FxTimeline from "../FxTimeline.jsx";
 import Accents3D from "../Accents3D.jsx";
 import Director from "../Director.jsx";
+import { HookScore } from "../Vidiq.jsx";
 import { SplitLayoutCard } from "../SplitLayout.jsx";
 import { Button, Chips, Slider, Switch, Tile, fmtTime } from "../ui/index.jsx";
 
@@ -217,6 +218,7 @@ export function TextsPanel({ c }) {
       <div className="field">
         <label htmlFor="t-hook">Kabliukas – pirmos 3 sekundės</label>
         <input id="t-hook" className="input" value={s.hook} maxLength={80} placeholder="Pvz.: 3 klaidos, kurias daro visi" onChange={e => set({ hook: e.target.value })} />
+        <HookScore text={s.hook || ""} setError={c.setError} />
       </div>
       <Chips label="Kabliuko vieta" items={opts.hook_positions.map(x => [x, x])} value={s.hook_pos} onChange={v => set({ hook_pos: v })} />
       <div className="field">

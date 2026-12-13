@@ -24,6 +24,7 @@ for p in (ROOT, os.path.join(ROOT, "api")):
 
 import accounts  # noqa: E402
 import engine  # noqa: E402
+import vidiq  # noqa: E402
 import server as srv  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -83,6 +84,14 @@ def mocks(monkeypatch, media):
     monkeypatch.setattr(srv, "_veo_prompt_en", lambda client, prompt: prompt)
     monkeypatch.setattr(srv, "openai_client", lambda user: state["ai_client"]
                         if user["plan"] in srv.AI_PLANS else None)
+
+    def vidiq_call(key, tool, args=None):  # 🔗 vidIQ – niekada tikras tinklas; testai keičia state["vidiq"]
+        state.setdefault("vidiq_calls", []).append((key, tool, args))
+        h = state.get("vidiq")
+        if h is None:
+            raise vidiq.VidiqError("vidIQ testuose neimituotas")
+        return h(key, tool, args or {})
+    monkeypatch.setattr(vidiq, "call", vidiq_call)
     return state
 
 
