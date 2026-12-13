@@ -38,7 +38,7 @@ import engine  # noqa: E402
 import logos  # noqa: E402
 import reels_studio  # noqa: E402
 import video_editor  # noqa: E402
-from api import analysis_routes, cover_routes, director_fx, split_routes, voice_routes  # noqa: E402
+from api import analysis_routes, cover_routes, director_fx, split_routes, vidiq_routes, voice_routes  # noqa: E402
 
 DATA = accounts.DATA_DIR
 PROJECTS = os.path.join(DATA, "projects")
@@ -3364,6 +3364,6 @@ def _cover_src(proj, prep):
     return lambda t: cover_routes.src_time(prep, t, proj["settings"].get("speed", 1.0))
 
 
-for _routes in (voice_routes, split_routes, analysis_routes, cover_routes):  # 🎙 📊 🪟 🖼 viršelis
+for _routes in (voice_routes, split_routes, analysis_routes, cover_routes, vidiq_routes):  # 🎙 📊 🪟 🖼 🔗 vidIQ
     _routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD, ai=lambda u: openai_client(u),
-                     prep=_load_prep)
+                     prep=_load_prep, secret=_secret)

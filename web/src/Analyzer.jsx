@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { api, upload, waitJob } from "./api.js";
+import { VidiqTrends } from "./Vidiq.jsx";
 import AnalysisStats from "./AnalysisStats.jsx";
 
 // 🔍 Populiaraus video analizė: kas jame veikia (kabliukai, struktūra, grafika, CTA) ir keli scenarijai jūsų sričiai.
@@ -180,6 +181,7 @@ export default function Analyzer({ id, user, setJob, setError, setToast, onPromp
               <input ref={file} type="file" accept="video/*" hidden onChange={e => { run(e.target.files[0]); e.target.value = ""; }} />
             </>
           )}
+          <VidiqTrends niche={niche} setError={setError} setToast={setToast} />
           {list.map(a => <Result key={a.id} id={id} a={a} setError={setError} onPrompter={onPrompter} onVoice={onVoice}
             onChange={n => setList(l => l.map(x => (x.id === n.id ? n : x)))} onDelete={() => remove(a.id)} />)}
         </>
