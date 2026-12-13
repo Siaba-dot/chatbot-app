@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { api, fileUrl } from "./api.js";
 
 // 📚 Mano AI kadrai – kartą sukurti (ir apmokėti) kadrai, naudojami bet kuriame Reels'e nemokamai
@@ -26,7 +27,7 @@ export default function Library({ id, proj, setProj, mode, ModeChips, chooseMode
         lid: pick.id, t: line ? line[0] : 0, d: line ? Math.min(4, Math.max(2.5, line[1] - line[0])) : 3,
         mode, as_clip: asClip } });
       setProj(p);
-      setToast(asClip ? "Kadras pridėtas kaip įrašas 🎬" : "Kadras įterptas – nemokamai 📚");
+      setToast(asClip ? "Kadras pridėtas kaip įrašas" : "Kadras įterptas – nemokamai");
       setPick(null);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -41,7 +42,7 @@ export default function Library({ id, proj, setProj, mode, ModeChips, chooseMode
 
   return (
     <div className="section">
-      <h3>📚 Mano AI kadrai ({items.length})</h3>
+      <h3>Mano AI kadrai ({items.length})</h3>
       <div className="hint" style={{ marginBottom: 8 }}>Visi jūsų sukurti AI kadrai – naudokite bet kuriame Reels'e, nemokamai.</div>
       <div className="tiles small">
         {items.map(it => (
@@ -55,7 +56,7 @@ export default function Library({ id, proj, setProj, mode, ModeChips, chooseMode
       {pick && (
         <div className="modal" onClick={() => !busy && setPick(null)}>
           <div className="card" onClick={e => e.stopPropagation()}>
-            <h3 className="serif" style={{ marginTop: 0, fontSize: 20 }}>📚 {pick.prompt.slice(0, 60)}</h3>
+            <h3 className="serif" style={{ marginTop: 0, fontSize: 20 }}>{pick.prompt.slice(0, 60)}</h3>
             <video src={fileUrl(`/library/${pick.id}/video`)} autoPlay muted loop playsInline
                    style={{ width: "100%", maxHeight: 260, objectFit: "contain", borderRadius: 12, background: "#000", marginBottom: 12 }} />
             {lines.length > 0 && (
@@ -68,10 +69,10 @@ export default function Library({ id, proj, setProj, mode, ModeChips, chooseMode
             )}
             <div className="field"><label>Kaip rodyti</label><ModeChips value={mode} onChange={chooseMode} /></div>
             <div className="row">
-              <button className="btn gold" onClick={() => use(false)} disabled={busy}>{busy ? "…" : "🎞 Įterpti (nemokamai)"}</button>
+              <button className="btn gold" onClick={() => use(false)} disabled={busy}>{busy ? "…" : "Įterpti (nemokamai)"}</button>
               <button className="btn" onClick={() => use(true)} disabled={busy}>Kaip įrašą</button>
               <span className="spacer" />
-              <button className="btn small ghost danger" onClick={remove} disabled={busy} title="Ištrinti iš bibliotekos">🗑</button>
+              <button className="btn small ghost danger" onClick={remove} disabled={busy} aria-label="Ištrinti iš bibliotekos" data-tip="Ištrinti iš bibliotekos"><Trash2 aria-hidden /></button>
             </div>
           </div>
         </div>

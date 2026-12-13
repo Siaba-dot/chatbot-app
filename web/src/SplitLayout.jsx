@@ -102,7 +102,7 @@ export function SplitLayoutEditor({ id, s, set, clip, onDone }) {
     <div className="split-editor" ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <SplitLayer id={id} cfg={c} clip={clip} live />
       <div className="split-tip">Tempkite sandūrą ⇕ arba vaizdą jo srityje</div>
-      <button type="button" className="btn small split-done" onPointerDown={e => e.stopPropagation()} onClick={onDone}>✓ Gerai</button>
+      <button type="button" className="btn small split-done" onPointerDown={e => e.stopPropagation()} onClick={onDone}>Gerai</button>
     </div>
   );
 }
@@ -131,7 +131,7 @@ export function SplitLayoutCard({ id, s, set, onProject, setError, onEdit }) {
   const on = c.on && !!c.file;
   return (
     <div className="section card">
-      <h3 style={{ marginTop: 0 }}>🪟 Išdėstymas</h3>
+      <h3 style={{ marginTop: 0 }}>Išdėstymas</h3>
       <div className="chips">
         <button type="button" className={"chip" + (!on ? " on" : "")} onClick={() => on && put({ on: false })}>Visas kadras</button>
         <button type="button" className={"chip" + (on ? " on" : "")}
@@ -148,7 +148,7 @@ export function SplitLayoutCard({ id, s, set, onProject, setError, onEdit }) {
               ? <video className="split-thumb" src={fileUrl(`/projects/${id}/files/${c.file}`)} muted autoPlay loop playsInline />
               : <img className="split-thumb" src={fileUrl(`/projects/${id}/files/${c.file}`)} alt="Viršutinis fonas" />}
             <button type="button" className="btn small" disabled={busy !== null} onClick={() => file.current.click()}>Pakeisti foną</button>
-            <button type="button" className="btn small ghost danger" onClick={remove}>✕ Pašalinti</button>
+            <button type="button" className="btn small ghost danger" onClick={remove}>Pašalinti</button>
           </div>
           {on && (
             <>
@@ -160,15 +160,15 @@ export function SplitLayoutCard({ id, s, set, onProject, setError, onEdit }) {
                 <span>Šešėlio stiprumas <b>{Math.round(c.shadow * 100)} %</b></span>
                 <input type="range" min="0" max="1" step="0.05" value={c.shadow} onChange={e => put({ shadow: +e.target.value })} />
               </label>
-              <button type="button" className="btn small accent" onClick={onEdit}>✋ Įkomponuoti peržiūros lange</button>
+              <button type="button" className="btn small accent" onClick={onEdit}>Įkomponuoti peržiūros lange</button>
               <div className="hint">Peržiūros lange tempkite sandūrą aukštyn ar žemyn ir perstumkite kiekvieną vaizdą, kad veidas
-                būtų gerai matomas. Tada – ▶ Peržiūra.</div>
+                būtų gerai matomas. Tada – Peržiūra.</div>
             </>
           )}
         </>
       )}
       {!c.file && busy === null && (
-        <button type="button" className="btn small" style={{ marginTop: 8 }} onClick={() => file.current.click()}>📁 Pasirinkti nuotrauką ar video</button>
+        <button type="button" className="btn small" style={{ marginTop: 8 }} onClick={() => file.current.click()}>Pasirinkti nuotrauką ar video</button>
       )}
     </div>
   );

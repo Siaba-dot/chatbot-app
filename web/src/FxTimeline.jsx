@@ -65,14 +65,14 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
 
   return (
     <div className="section card">
-      <h3 style={{ marginTop: 0 }}>🎯 Efektai ir akcentai laiko juostoje</h3>
+      <h3 style={{ marginTop: 0 }}>Efektai ir akcentai laiko juostoje</h3>
       <div className="hint" style={{ marginBottom: 8 }}>
         Sustabdykite peržiūrą norimoje vietoje, pasirinkite efektą ir pažiūrėkite, kaip jis atrodys – tik tada pritaikykite.
         {items.length > 0 && " Kai efektai sudėti čia, automatinis grafikos parinkimas nenaudojamas."}
       </div>
       {scr.kinds.length > 0 && (
         <div style={{ marginBottom: 12 }}>
-          <b>📺 3D efektai</b>
+          <b>3D efektai</b>
           <div className="hint">Sustabdykite peržiūrą ten, kur norite efekto, ir spustelėkite jį – efektas
             pridedamas toje vietoje ir iškart parodomas su jūsų vaizdu. Trukmę galite pakeisti žemiau.</div>
           <div className="fx3d-grid">
@@ -87,7 +87,7 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
         </div>
       )}
       {!hasPreview ? (
-        <p className="hint">Pirmiausia sukurkite peržiūrą (▶ Peržiūra) – efektai dedami į jos laiko juostą.</p>
+        <p className="hint">Pirmiausia sukurkite peržiūrą (Peržiūra) – efektai dedami į jos laiko juostą.</p>
       ) : (
         <>
           <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -99,13 +99,13 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
             <input id="fx-t" className="input" type="number" min="0" step="0.1" value={t} style={{ width: 90 }}
                    onChange={e => { setT(e.target.value); setPrev(null); }} />
             <span className="hint">s</span>
-            <button type="button" className="btn small" onClick={takeTime}>📍 Paimti vietą iš peržiūros</button>
+            <button type="button" className="btn small" onClick={takeTime}>Paimti vietą iš peržiūros</button>
           </div>
           <div className="row" style={{ gap: 6, marginTop: 8 }}>
             <button type="button" className="btn small accent" disabled={!!busy || !kind} onClick={() => preview()}>
-              {busy ? `Ruošiama… ${Math.round((busy.progress || 0) * 100)}%` : "👁 Peržiūrėti efektą"}
+              {busy ? `Ruošiama… ${Math.round((busy.progress || 0) * 100)}%` : "Peržiūrėti efektą"}
             </button>
-            {prev && !scr.kinds.includes(prev.kind) && <button type="button" className="btn small gold" onClick={apply}>✓ Pritaikyti</button>}
+            {prev && !scr.kinds.includes(prev.kind) && <button type="button" className="btn small gold" onClick={apply}>Pritaikyti</button>}
             {prev && <button type="button" className="btn small ghost" onClick={() => setPrev(null)}>Atšaukti</button>}
           </div>
           {prev && (
@@ -124,21 +124,21 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
             <div key={it.id}>
               <div className="row" style={{ gap: 6, marginTop: 6, alignItems: "center", flexWrap: "wrap" }}>
                 <span style={{ flex: 1 }}>{name(it.kind)} · {it.t} s{it.dur ? ` · ${it.dur} s` : ""}{it.text ? ` · „${it.text}“` : ""}</span>
-                {hasPreview && <button type="button" className="btn small ghost" onClick={() => seek(it.t)}>▶ Rodyti vietą</button>}
+                {hasPreview && <button type="button" className="btn small ghost" onClick={() => seek(it.t)}>Rodyti vietą</button>}
                 {isOffice(it.kind) && hasPreview && (
-                  <button type="button" className="btn small ghost" onClick={() => setEditing(editing === it.id ? null : it.id)}>✎ Keisti duomenis</button>
+                  <button type="button" className="btn small ghost" onClick={() => setEditing(editing === it.id ? null : it.id)}>Keisti duomenis</button>
                 )}
                 {acc && acc.kinds[it.kind] && hasPreview && (
-                  <button type="button" className="btn small ghost" onClick={() => setEditing(editing === it.id ? null : it.id)}>✎ Keisti</button>
+                  <button type="button" className="btn small ghost" onClick={() => setEditing(editing === it.id ? null : it.id)}>Keisti</button>
                 )}
-                <button type="button" className="btn small ghost danger" onClick={() => remove(it)}>✕ Pašalinti</button>
+                <button type="button" className="btn small ghost danger" onClick={() => remove(it)}>Pašalinti</button>
               </div>
               {isOffice(it.kind) && (
                 <div className="hint" style={{ margin: "4px 0 2px" }}>
                   Trukmė apskaičiuojama pagal pokalbį, eilutes ir skaitymo pauzes. Jei video baigiasi anksčiau, efektas
                   nukerpamas – dėkite jį ten, kur liko pakankamai vaizdo.
                   <button type="button" className="btn small ghost" disabled={!!busy} style={{ marginLeft: 6 }}
-                          onClick={() => preview(it.kind, it.t, { data: it.data })}>👁 Peržiūrėti</button>
+                          onClick={() => preview(it.kind, it.t, { data: it.data })}>Peržiūrėti</button>
                 </div>
               )}
               {isOffice(it.kind) && editing === it.id && (
@@ -154,7 +154,7 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
                          onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} />
                   <span className="hint">s</span>
                   <button type="button" className="btn small ghost" disabled={!!busy}
-                          onClick={() => preview(it.kind, it.t, { dur: it.dur })}>👁 Peržiūrėti</button>
+                          onClick={() => preview(it.kind, it.t, { dur: it.dur })}>Peržiūrėti</button>
                 </label>
               )}
               {TEXT_KINDS.includes(it.kind) && editing !== it.id && (
@@ -163,7 +163,7 @@ export default function FxTimeline({ id, opts, s, set, hasPreview, getTime, seek
                   <input className="input" maxLength={40} defaultValue={it.text || ""} style={{ maxWidth: 240 }}
                          onBlur={e => { const v = e.target.value.trim(); if (v !== (it.text || "")) set({ fx_items: items.map(x => (x.id === it.id ? { ...x, text: v } : x)) }); }}
                          onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-                  <span className="hint">pataisę – ▶ Peržiūra</span>
+                  <span className="hint">pataisę – Peržiūra</span>
                 </label>
               )}
               {editing === it.id && !isOffice(it.kind) && (

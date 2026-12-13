@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { X } from "lucide-react";
 import { api, fileUrl } from "./api.js";
 import Veo from "./Veo.jsx";
 import Library from "./Library.jsx";
@@ -9,7 +10,7 @@ function fmt(t) {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-const MODES = [["card", "🪟 Kortelė"], ["split", "◧ Pusė ekrano"], ["full", "⬛ Visas kadras"], ["device", "📱 Ekrano įrašas"]];
+const MODES = [["card", "Kortelė"], ["split", "Pusė ekrano"], ["full", "Visas kadras"], ["device", "Ekrano įrašas"]];
 const MODE_HELP = { card: "Mažas kadras kampe – jūs matotės visą laiką; studija pati randa kampą, kur nėra jūsų veido.", split: "Intarpas viršuje, jūs – apačioje.",
                     full: "Intarpas uždengia visą kadrą (balsas ir titrai lieka).",
                     device: "Ekrano įrašas (ChatGPT, Make…) telefono arba kompiuterio rėmelyje viršuje, jūs – apačioje." };
@@ -57,7 +58,7 @@ export default function Broll({ id, proj, setProj, s, user, setToast, setError }
       const p = await api(`/projects/${id}/broll`, { method: "POST",
         body: { pexels_id: pick.id, provider: pick.provider, t, d, query: q, as_clip: asClip, mode } });
       setProj(p);
-      setToast(asClip ? "Pridėta kaip įrašas 🎬" : "Intarpas įterptas 🎞");
+      setToast(asClip ? "Pridėta kaip įrašas" : "Intarpas įterptas");
       setPick(null);
     } catch (e) { setError(e.message); }
     finally { setBusy(""); }
@@ -68,7 +69,7 @@ export default function Broll({ id, proj, setProj, s, user, setToast, setError }
     try {
       const p = await api(`/projects/${id}/broll/auto?mode=${mode}`, { method: "POST" });
       setProj(p);
-      setToast("AI parinko intarpus ✨");
+      setToast("AI parinko intarpus");
     } catch (e) { setError(e.message); }
     finally { setBusy(""); }
   }
@@ -94,24 +95,24 @@ export default function Broll({ id, proj, setProj, s, user, setToast, setError }
                setToast={setToast} setError={setError} refresh={(proj.broll || []).length + (proj.clips || []).length} />
       {noStock ? (
         <div className="card section">
-          <h3>🎞 Nemokami video intarpai</h3>
+          <h3>Nemokami video intarpai</h3>
           <p className="hint">Milijonai nemokamų, licencijuotų video: kalbate apie automobilius – įterpiamas kadras su
             automobiliu, apie kavą – su kava.</p>
           <p className="hint">{user.plan === "admin"
-            ? "Įjunkite: „← Mano projektai“ → „🎞 Pixabay raktas“ (nemokamas)."
+            ? "Įjunkite: „← Mano projektai“ → „Pixabay raktas“ (nemokamas)."
             : "Ši funkcija dar neįjungta – kreipkitės į studijos administratorių."}</p>
         </div>
       ) : (
       <div className="section card">
         <div className="row">
           <div style={{ flex: 1, minWidth: 200 }}>
-            <h3 style={{ margin: 0 }}>✨ AI parinks intarpus</h3>
+            <h3 style={{ margin: 0 }}>AI parinks intarpus</h3>
             <div className="hint">Pagal tai, ką sakote, įterps 3–4 tinkamus kadrus. Reikia paruoštų titrų.</div>
           </div>
           <button className="btn gold" onClick={auto} disabled={!!busy || !user.ai || !proj.prepared}>
-            {busy === "auto" ? "Ieškoma…" : "✨ Parinkti"}</button>
+            {busy === "auto" ? "Ieškoma…" : "Parinkti"}</button>
         </div>
-        {!proj.prepared && <div className="hint" style={{ marginTop: 6 }}>💬 Titrai → „Paruošti titrus“ – tada AI žinos, ką sakote.</div>}
+        {!proj.prepared && <div className="hint" style={{ marginTop: 6 }}>Titrai → „Paruošti titrus“ – tada AI žinos, ką sakote.</div>}
         <div style={{ marginTop: 12 }}>
           <div className="hint" style={{ marginBottom: 6 }}>Kaip rodyti naujus intarpus:</div>
           <ModeChips value={mode} onChange={chooseMode} />
@@ -134,7 +135,7 @@ export default function Broll({ id, proj, setProj, s, user, setToast, setError }
                   <div style={{ marginTop: 4 }}><ModeChips value={b.mode || "full"} onChange={m => edit(b, { mode: m })} /></div>
                   {(b.mode || "full") === "card" && (
                     <div className="chips" style={{ marginBottom: 0, marginTop: 4 }}>
-                      {[["auto", "✨ Kur nėra veido"], ["tl", "↖ Kairėje"], ["tr", "↗ Dešinėje"]].map(([k, l]) => (
+                      {[["auto", "Kur nėra veido"], ["tl", "Kairėje"], ["tr", "Dešinėje"]].map(([k, l]) => (
                         <button key={k} type="button" className={"chip" + ((b.pos || "auto") === k ? " on" : "")}
                                 style={{ padding: "3px 9px", fontSize: 12 }} onClick={() => edit(b, { pos: k })}>{l}</button>
                       ))}
@@ -150,7 +151,7 @@ export default function Broll({ id, proj, setProj, s, user, setToast, setError }
                 </div>
                 <button className="btn small ghost" onClick={() => edit(b, { t: Math.max(0, b.t - 0.5) })} title="Anksčiau">−½s</button>
                 <button className="btn small ghost" onClick={() => edit(b, { t: b.t + 0.5 })} title="Vėliau">+½s</button>
-                <button className="btn small ghost danger" onClick={() => remove(b)} aria-label="Pašalinti">✕</button>
+                <button className="btn small ghost danger" onClick={() => remove(b)} aria-label="Pašalinti"><X size={16} aria-hidden /></button>
               </div>
             ))}
           </div>
@@ -159,7 +160,7 @@ export default function Broll({ id, proj, setProj, s, user, setToast, setError }
       )}
 
       {!noStock && <div className="section">
-        <h3>🔎 Ieškoti {user.stock || "video"}</h3>
+        <h3>Ieškoti {user.stock || "video"}</h3>
         <form className="row" style={{ flexWrap: "nowrap" }} onSubmit={search}>
           <input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="Pvz.: car winter, coffee, beach sunset" />
           <button className="btn" disabled={!!busy || !q.trim()}>{busy === "search" ? "…" : "Ieškoti"}</button>
@@ -207,8 +208,8 @@ export default function Broll({ id, proj, setProj, s, user, setToast, setError }
               <div className="hint">{MODE_HELP[mode]}</div>
             </div>
             <div className="row">
-              <button className="btn gold" onClick={() => add(false)} disabled={!!busy}>{busy === "add" ? "Atsisiunčiama…" : "🎞 Įterpti kaip intarpą"}</button>
-              <button className="btn" onClick={() => add(true)} disabled={!!busy}>🎬 Pridėti kaip įrašą</button>
+              <button className="btn gold" onClick={() => add(false)} disabled={!!busy}>{busy === "add" ? "Atsisiunčiama…" : "Įterpti kaip intarpą"}</button>
+              <button className="btn" onClick={() => add(true)} disabled={!!busy}>Pridėti kaip įrašą</button>
             </div>
             <div className="hint" style={{ marginTop: 8 }}>„Kaip įrašą“ – kadras taps video dalimi (pvz. video be filmavimo su AI įgarsinimu).</div>
           </div>

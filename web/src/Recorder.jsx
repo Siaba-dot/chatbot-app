@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Pause, Play, Rabbit, Turtle } from "lucide-react";
 import { BACKGROUNDS, PREFER_CPU, createBackgroundRenderer, findBackground, shrinkPhoto } from "./background.js";
 
 // Filmavimas naršyklėje (kompiuterio ar telefono kamera) su sufleriu.
@@ -40,7 +41,7 @@ function ScriptEditor({ script, setScript, presets = [], rows = 6, setMsg }) {
     } else {
       setScript(t);
     }
-    setMsg && setMsg("Tekstas įklijuotas ✓");
+    setMsg && setMsg("Tekstas įklijuotas");
   }
   async function paste() {
     try {
@@ -66,13 +67,13 @@ function ScriptEditor({ script, setScript, presets = [], rows = 6, setMsg }) {
                 onPaste={e => { const t = e.clipboardData && e.clipboardData.getData("text"); if (t) { e.preventDefault(); put(t); } }}
                 placeholder="Įrašykite arba įklijuokite, ką norite pasakyti. Filmuojant tekstas lėtai slinks virš kameros – skaitykite žiūrėdami į objektyvą." />
       <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-        <button type="button" className="btn small accent" onClick={paste}>📋 Įklijuoti tekstą</button>
-        <button type="button" className="btn small" onClick={() => file.current && file.current.click()}>📄 Iš failo (.txt)</button>
+        <button type="button" className="btn small accent" onClick={paste}>Įklijuoti tekstą</button>
+        <button type="button" className="btn small" onClick={() => file.current && file.current.click()}>Iš failo (.txt)</button>
         <input ref={file} type="file" hidden accept=".txt,.md,text/plain" onChange={e => { fromFile(e.target.files[0]); e.target.value = ""; }} />
         {presets.filter(p => p.text && p.text.trim() && p.text.trim() !== script.trim()).map(p => (
-          <button key={p.label} type="button" className="btn small ghost" onClick={() => put(p.text)}>↧ {p.label}</button>
+          <button key={p.label} type="button" className="btn small ghost" onClick={() => put(p.text)}>{p.label}</button>
         ))}
-        {script.trim() && <button type="button" className="btn small ghost" onClick={() => setScript("")}>✕ Išvalyti</button>}
+        {script.trim() && <button type="button" className="btn small ghost" onClick={() => setScript("")}>Išvalyti</button>}
       </div>
       <div className="hint">{script.trim() ? `${script.trim().split(/\s+/).length} žodž. · ~${Math.round(script.trim().split(/\s+/).length / WPS)} s` : "Galite filmuoti ir be teksto."}</div>
     </div>
@@ -281,7 +282,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
     } catch (e) {
       const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
       setErr(denied
-        ? "Kamera ar mikrofonas neleisti. Naršyklės adreso juostoje spauskite 🔒 → leiskite kamerą ir mikrofoną, tada bandykite dar kartą."
+        ? "Kamera ar mikrofonas neleisti. Naršyklės adreso juostoje spauskite → leiskite kamerą ir mikrofoną, tada bandykite dar kartą."
         : "Nepavyko įjungti kameros: " + ((e && e.message) || e));
       setMsg("");
       return;
@@ -290,7 +291,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
     setMsg(stream.current.getAudioTracks().length
       ? (script.trim() ? "Pakalbėkite – juostelė turi judėti. Pradėjus filmuoti, tekstas slinks ramiu tempu."
                        : "Pakalbėkite – juostelė turi judėti. Tada spauskite „Pradėti filmuoti“.")
-      : "⚠️ Mikrofonas nerastas – video bus be garso.");
+      : "Mikrofonas nerastas – video bus be garso.");
     setTimeout(attach, 0);
     startMeter(stream.current);
     off.current = 0;
@@ -413,15 +414,15 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
     <div className="modal rec-modal">
       <div className="rec-box">
         <div className="row" style={{ marginBottom: 10 }}>
-          <h3 className="serif" style={{ margin: 0, fontSize: 22 }}>🎥 Filmavimas</h3>
+          <h3 className="serif" style={{ margin: 0, fontSize: 22 }}>Filmavimas</h3>
           <span className="spacer" />
-          <button className="btn small ghost" onClick={() => { stopAll(); onClose(); }}>✕ Uždaryti</button>
+          <button className="btn small ghost" onClick={() => { stopAll(); onClose(); }}>Uždaryti</button>
         </div>
 
         {stage === "setup" && (
           <>
             <ScriptEditor script={script} setScript={setScript} presets={presets} setMsg={setMsg} />
-            <button className="btn gold block" onClick={() => openCamera()}>📷 Įjungti kamerą</button>
+            <button className="btn gold block" onClick={() => openCamera()}>Įjungti kamerą</button>
           </>
         )}
 
@@ -444,16 +445,16 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
         {editing && stage === "live" && (
           <div className="card" style={{ marginTop: 8, padding: 10 }}>
             <ScriptEditor script={script} setScript={setScript} presets={presets} rows={5} setMsg={setMsg} />
-            <button type="button" className="btn gold block" onClick={() => { setEditing(false); off.current = 0; setMsg(""); }}>✓ Gerai – rodyti suflerį</button>
+            <button type="button" className="btn gold block" onClick={() => { setEditing(false); off.current = 0; setMsg(""); }}>Gerai – rodyti suflerį</button>
           </div>
         )}
 
         {showPrompt && (
           <div className="row pctl">
-            <button className="btn small" onClick={() => changeRate(-0.1)} title="Lėčiau">🐢</button>
+            <button className="btn small" onClick={() => changeRate(-0.1)} aria-label="Lėčiau" data-tip="Lėčiau"><Turtle aria-hidden /></button>
             <span className="hint">{rate.toFixed(1)}×</span>
-            <button className="btn small" onClick={() => changeRate(0.1)} title="Greičiau">🐇</button>
-            <button className="btn small" onClick={() => setPaused(p => !p)} title="Sustabdyti">{paused ? "▶" : "⏸"}</button>
+            <button className="btn small" onClick={() => changeRate(0.1)} aria-label="Greičiau" data-tip="Greičiau"><Rabbit aria-hidden /></button>
+            <button className="btn small" onClick={() => setPaused(p => !p)} aria-label={paused ? "Tęsti" : "Sustabdyti"}>{paused ? <Play aria-hidden /> : <Pause aria-hidden />}</button>
             <button className="btn small" onClick={() => changeSize(-2)}>A−</button>
             <button className="btn small" onClick={() => changeSize(2)}>A+</button>
             <button className="btn small" onClick={() => { off.current = 0; render(); }} title="Į pradžią">⤒</button>
@@ -463,7 +464,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
         {stage === "live" && !editing && (
           <div style={{ margin: "8px 0 0", textAlign: "center", minWidth: 0, maxWidth: "100%" }}>
             <button type="button" className="btn small" onClick={() => setBgOpen(o => !o)} aria-expanded={bgOpen}>
-              🖼 Fonas: {findBackground(bgId).label} {bgOpen ? "▴" : "▾"}
+              Fonas: {findBackground(bgId).label} {bgOpen ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
             </button>
             {bgOpen && (
               <div className="chips bg-chips" style={{ margin: "8px 0 0" }}>
@@ -473,7 +474,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
                     {b.kind === "solid" && <span className="bg-dot" style={{ background: b.color }} />}{b.label}
                   </button>
                 ))}
-                {ownBg && <button type="button" className="chip" onClick={() => bgFile.current && bgFile.current.click()}>↻ Kita nuotrauka</button>}
+                {ownBg && <button type="button" className="chip" onClick={() => bgFile.current && bgFile.current.click()}>Kita nuotrauka</button>}
               </div>
             )}
             {bgOpen && <div className="hint" style={{ marginTop: 4 }}>{bgQuality
@@ -482,7 +483,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
               {bgState === "on" && bgMode === "CPU" && !PREFER_CPU && " (Šiame įrenginyje fonas skaičiuojamas procesoriumi – gali būti lėčiau.)"}</div>}
             {bgOpen && bgId !== "none" && (
               <div className="hint" style={{ marginTop: 2, fontSize: 12, opacity: 0.7 }}>
-                ⚙️ {bgState === "on" ? "veikia" : bgState === "loading" ? "ruošiama" : "išjungta"}
+                {bgState === "on" ? "veikia" : bgState === "loading" ? "ruošiama" : "išjungta"}
                 {bgStats ? ` · ${bgStats.mode} · ${bgStats.fps} kadr./s · žmogus ${bgStats.person} % · fonas ${bgStats.check}` : ""} · v{__BUILD__}
               </div>
             )}
@@ -491,7 +492,7 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
         )}
         {onFitChange && stage !== "rec" && (
           <div className="chips" style={{ justifyContent: "center", margin: "8px 0 0" }}>
-            {[["fill", "🔍 Užpildyti kadrą"], ["blur", "🖼 Visas vaizdas (be nukirpimo)"]].map(([k, l]) => (
+            {[["fill", "Užpildyti kadrą"], ["blur", "Visas vaizdas (be nukirpimo)"]].map(([k, l]) => (
               <button key={k} type="button" className={"chip" + (fit === k ? " on" : "")} onClick={() => onFitChange(k)}>{l}</button>
             ))}
           </div>
@@ -505,25 +506,25 @@ export default function Recorder({ projectId, format = "9:16", fit = "fill", onF
         <div className="row" style={{ marginTop: 8 }}>
           {stage === "live" && (
             <>
-              <button className="btn" onClick={() => setEditing(e => !e)}>{editing ? "✓ Tekstas" : "✍️ Tekstas / 📋 įklijuoti"}</button>
-              <button className="btn" onClick={flip}>🔄 Kita kamera</button>
+              <button className="btn" onClick={() => setEditing(e => !e)}>{editing ? "Tekstas" : "Tekstas / įklijuoti"}</button>
+              <button className="btn" onClick={flip}>Kita kamera</button>
               <span className="spacer" />
               <button className="btn gold" onClick={() => { setEditing(false); startRec(); }}>● Pradėti filmuoti</button>
             </>
           )}
-          {stage === "rec" && <button className="btn gold block" onClick={stopRec}>■ Baigti</button>}
+          {stage === "rec" && <button className="btn gold block" onClick={stopRec}>Baigti</button>}
           {stage === "review" && (
             <>
-              <button className="btn" onClick={() => openCamera()} disabled={sending}>↩️ Filmuoti iš naujo</button>
-              <button className="btn" onClick={saveToDevice} disabled={sending} title="Išsaugoti įrašą telefone ar kompiuteryje">💾 Išsaugoti įrenginyje</button>
+              <button className="btn" onClick={() => openCamera()} disabled={sending}>Filmuoti iš naujo</button>
+              <button className="btn" onClick={saveToDevice} disabled={sending} title="Išsaugoti įrašą telefone ar kompiuteryje">Išsaugoti įrenginyje</button>
               <span className="spacer" />
               {onVoice && (
                 <button className={"btn " + (voiceFirst ? "gold" : "accent")} onClick={() => use(true)} disabled={sending}>
-                  {sending ? "Įkeliama…" : "🎙 Naudoti kaip įgarsinimą"}</button>
+                  {sending ? "Įkeliama…" : "Naudoti kaip įgarsinimą"}</button>
               )}
               {onRecorded && (
                 <button className={"btn " + (voiceFirst ? "accent" : "gold")} onClick={() => use(false)} disabled={sending}>
-                  {sending ? "Įkeliama…" : onVoice ? "🎬 Pridėti kaip video" : "✓ Pridėti šį įrašą"}</button>
+                  {sending ? "Įkeliama…" : onVoice ? "Pridėti kaip video" : "Pridėti šį įrašą"}</button>
               )}
             </>
           )}

@@ -1,0 +1,193 @@
+/* ==========================================================================
+   Montavimo studija: viršuje – projekto juosta, kairėje – įrankiai, centre – peržiūra,
+   dešinėje – nustatymai, apačioje – laiko juosta. Visas langas, be puslapio slinkimo.
+   Telefone (< 1024 px): peržiūra + laiko juosta, įrankiai apačioje, nustatymai – iššokantis lapas.
+   ========================================================================== */
+.studio {
+  display: grid; height: 100dvh; overflow: hidden; background: var(--bg-0);
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--inspector-w);
+  grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--timeline-h);
+  grid-template-areas: "bar bar bar" "rail stage inspector" "rail timeline inspector";
+  transition: grid-template-columns var(--dur-slow) var(--ease);
+}
+.studio.rail-min { grid-template-columns: var(--rail-w-collapsed) minmax(0, 1fr) var(--inspector-w); }
+.studio.inspector-off { grid-template-columns: var(--rail-w) minmax(0, 1fr) 0; }
+.studio.rail-min.inspector-off { grid-template-columns: var(--rail-w-collapsed) minmax(0, 1fr) 0; }
+
+/* ---------- Projekto juosta ---------- */
+.s-bar { grid-area: bar; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: 0 var(--sp-3);
+  background: var(--bg-1); border-bottom: 1px solid var(--border); }
+.s-bar .brand img { width: 24px; height: 24px; }
+.s-bar .sep { width: 1px; height: 20px; background: var(--border-strong); margin: 0 var(--sp-1); }
+.s-title { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; flex: 0 1 360px; }
+.s-title input { min-width: 0; width: 100%; height: var(--h-sm); padding: 0 var(--sp-2); border: 1px solid transparent; border-radius: var(--r-sm);
+  background: transparent; font-size: var(--fs-md); font-weight: var(--fw-semibold); text-overflow: ellipsis;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.s-title input:hover { background: var(--bg-2); }
+.s-title input:focus { background: var(--bg-0); border-color: var(--accent); }
+.s-title input::placeholder { color: var(--text-3); font-weight: var(--fw-regular); }
+.save-state { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
+.save-state svg { width: 14px; height: 14px; }
+.s-bar .actions { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
+.job-chip { display: inline-flex; align-items: center; gap: var(--sp-2); height: var(--h-sm); padding: 0 var(--sp-1) 0 var(--sp-3);
+  border-radius: var(--r-full); background: var(--bg-2); font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.job-chip .bar { width: 72px; }
+.job-chip svg { width: 14px; height: 14px; }
+
+/* ---------- Įrankių juosta (kairė) ---------- */
+.s-rail { grid-area: rail; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: var(--sp-2) var(--sp-1);
+  overflow-y: auto; overflow-x: hidden; background: var(--bg-1); border-right: 1px solid var(--border); }
+.rail-sep { height: 1px; margin: var(--sp-1) var(--sp-2); background: var(--border); flex: none; }
+.rail-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: none;
+  width: 100%; min-height: 56px; padding: var(--sp-1) 2px; border: 0; border-radius: var(--r-md); background: transparent;
+  color: var(--text-2); font-size: 11px; font-weight: var(--fw-medium); line-height: 1.15; text-align: center; cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.rail-btn svg { width: 20px; height: 20px; flex: none; }
+.rail-btn:hover { background: var(--bg-2); color: var(--text-1); }
+.rail-btn[aria-current="true"] { background: var(--bg-3); color: var(--text-1); }
+.rail-btn[aria-current="true"]::before { content: ""; position: absolute; left: -4px; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.rail-btn:disabled { opacity: .4; cursor: not-allowed; }
+.rail-btn .dot { position: absolute; top: 8px; right: 12px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.rail-foot { margin-top: auto; display: grid; justify-items: center; padding-top: var(--sp-2); }
+.studio.rail-min .rail-btn { min-height: 44px; }
+.studio.rail-min .rail-btn span { display: none; }
+.studio.rail-min .rail-btn .dot { right: 8px; }
+
+/* ---------- Peržiūra (centras) ---------- */
+.s-stage { grid-area: stage; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: var(--sp-3) var(--sp-4) var(--sp-2); }
+.stage-top { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); min-height: var(--h-sm); margin-bottom: var(--sp-2); }
+.stage-canvas { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
+.frame { position: relative; overflow: hidden; border-radius: var(--r-md); background: #000;
+  width: min(100cqw, 100cqh * var(--ar)); aspect-ratio: var(--ar); box-shadow: 0 0 0 1px var(--border); }
+.frame img, .frame video { width: 100%; height: 100%; object-fit: cover; }
+.frame .tag { position: absolute; top: var(--sp-2); left: var(--sp-2); }
+.frame-busy { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--sp-4); text-align: center;
+  background: rgba(12, 13, 16, .78); backdrop-filter: blur(4px); animation: fade-in var(--dur) var(--ease); }
+.frame-busy .progress { display: grid; gap: var(--sp-2); justify-items: center; }
+.frame-busy b { font-size: var(--fs-xl); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.stage-hint { margin-top: var(--sp-2); text-align: center; font-size: var(--fs-xs); color: var(--text-3); }
+/* senasis telefono rėmas (naudoja kiti komponentai) */
+.screen { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; }
+.screen .empty, .frame .empty { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--sp-4); text-align: center; color: var(--text-2); font-size: var(--fs-sm); }
+
+/* ---------- Laiko juosta (apačia) ---------- */
+.s-timeline { grid-area: timeline; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg-1); border-top: 1px solid var(--border); }
+.tl-head { display: flex; align-items: center; gap: var(--sp-2); height: 40px; flex: none; padding: 0 var(--sp-3); }
+.tl-head .label { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--text-2); }
+.tl-head .meta { font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.tl-track { flex: 1; min-height: 0; display: flex; gap: var(--sp-1); align-items: stretch; padding: 0 var(--sp-3) var(--sp-3); overflow-x: auto; overflow-y: hidden; }
+.tl-clip { position: relative; flex: none; min-width: 72px; display: flex; flex-direction: column; overflow: hidden; padding: 0;
+  border: 0; border-radius: var(--r-md); background: var(--bg-2) center / auto 100% repeat-x; color: var(--text-1); text-align: left; cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--border-strong); transition: box-shadow var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+.tl-clip::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(0,0,0,.72)); pointer-events: none; }
+.tl-clip:hover { box-shadow: inset 0 0 0 1px var(--text-3); }
+.tl-clip[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.tl-clip.dragging { opacity: .4; }
+.tl-clip.drop-before { transform: translateX(4px); box-shadow: -3px 0 0 0 var(--accent), inset 0 0 0 1px var(--border-strong); }
+.tl-clip .cap { position: absolute; left: 6px; right: 6px; bottom: 4px; z-index: 1; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: var(--fw-medium); }
+.tl-clip .cap .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-clip .cap svg { width: 12px; height: 12px; flex: none; color: var(--text-1); }
+.tl-clip .dur { position: absolute; top: 4px; left: 4px; z-index: 1; padding: 1px 6px; border-radius: var(--r-sm); background: rgba(0,0,0,.6);
+  font-size: 11px; font-variant-numeric: tabular-nums; }
+.tl-clip.uploading { background: var(--bg-2); cursor: default; }
+.tl-clip.uploading::after { display: none; }
+.tl-clip.uploading .up { position: absolute; inset: auto 8px 8px; display: grid; gap: 4px; font-size: 11px; color: var(--text-2); }
+.tl-add { flex: none; display: grid; place-items: center; align-content: center; gap: 4px; width: 88px; padding: 0 var(--sp-2);
+  border: 1px dashed var(--border-control); border-radius: var(--r-md); background: transparent; color: var(--text-2);
+  font-size: 11px; font-weight: var(--fw-medium); cursor: pointer; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.tl-add:hover, .tl-add.over { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+.tl-add svg { width: 18px; height: 18px; }
+.tl-empty { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--sp-3); border-radius: var(--r-md);
+  border: 1px dashed var(--border-control); color: var(--text-2); font-size: var(--fs-sm); cursor: pointer; padding: 0 var(--sp-4); text-align: center; }
+.tl-empty.over, .tl-empty:hover { border-color: var(--accent); background: var(--accent-soft); }
+.tl-empty svg { width: 20px; height: 20px; }
+.tl-lanes { display: flex; gap: var(--sp-2); }
+.tl-lane { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 var(--sp-2); border-radius: var(--r-sm);
+  background: var(--bg-2); font-size: 11px; color: var(--text-2); max-width: 220px; }
+.tl-lane svg { width: 12px; height: 12px; flex: none; }
+.tl-lane span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Nustatymų skydelis (dešinė) ---------- */
+.s-inspector { grid-area: inspector; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+  background: var(--bg-1); border-left: 1px solid var(--border); }
+.studio.inspector-off .s-inspector { border-left: 0; }
+.insp-head { display: flex; align-items: center; gap: var(--sp-2); height: 48px; flex: none; padding: 0 var(--sp-2) 0 var(--sp-4); border-bottom: 1px solid var(--border); }
+.insp-head h2 { flex: 1; min-width: 0; font-size: var(--fs-md); font-weight: var(--fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insp-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-4); overscroll-behavior: contain; animation: insp-in var(--dur) var(--ease); }
+@keyframes insp-in { from { opacity: 0; transform: translateX(6px); } }
+.insp-body > .alert { margin-bottom: var(--sp-4); }
+/* skydelyje kortelės – plokščios sekcijos, atskirtos linija (be „kortelių kortelėse“) */
+.insp-body .card { padding: 0; background: none; border: 0; border-radius: 0; }
+.insp-body .card .card { padding: var(--sp-3); background: var(--bg-2); border-radius: var(--r-md); }
+.insp-body > .section, .insp-body > .card, .insp-body > .group { margin: 0; padding: var(--sp-4) 0; }
+.insp-body > :first-child { padding-top: 0; }
+.insp-body > .section + .section, .insp-body > .section + .card, .insp-body > .card + .section, .insp-body > .card + .card,
+.insp-body > .group + .group, .insp-body > .group + .section, .insp-body > .section + .group, .insp-body > .card + .group, .insp-body > .group + .card { border-top: 1px solid var(--border); }
+.insp-body h3 { font-size: var(--fs-sm); font-weight: var(--fw-semibold); margin: 0 0 var(--sp-2); }
+.insp-body .section h3 { font-size: var(--fs-sm); }
+.insp-body .tiles { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.insp-body .tiles.small { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+.group-title { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.group-title h3 { margin: 0; flex: 1; }
+
+/* pasirinkto klipo nustatymai */
+.clip-head { display: flex; gap: var(--sp-3); align-items: flex-start; }
+.clip-head img { width: 64px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: var(--r-sm); background: var(--bg-0); flex: none; }
+.clip-head b { display: block; font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-2); font-size: var(--fs-sm); }
+.kv dt { color: var(--text-3); }
+.kv dd { margin: 0; color: var(--text-1); overflow-wrap: anywhere; }
+.action-list { display: grid; gap: 2px; }
+.action-list .btn { justify-content: flex-start; width: 100%; background: transparent; color: var(--text-1); padding: 0 var(--sp-2); }
+.action-list .btn:hover { background: var(--bg-2); }
+.action-list .btn svg { color: var(--text-2); }
+.action-list .btn.danger, .action-list .btn.danger svg { color: var(--danger); }
+.action-list .btn.danger:hover { background: var(--danger-soft); }
+.action-list .btn.on svg { color: var(--accent-text); }
+.btn-row { display: flex; gap: var(--sp-2); }
+.btn-row > .btn { flex: 1; }
+
+/* ---------- Telefonas ir siauri ekranai ---------- */
+.sheet-backdrop { display: none; }
+.s-tabbar { display: none; }
+@media (max-width: 1023px) {
+  .studio, .studio.rail-min, .studio.inspector-off, .studio.rail-min.inspector-off {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--bar-h) minmax(0, 1fr) auto auto;
+    grid-template-areas: "bar" "stage" "timeline" "tabbar";
+  }
+  .s-rail { display: none; }
+  .s-tabbar { grid-area: tabbar; display: flex; gap: 2px; padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + env(safe-area-inset-bottom));
+    overflow-x: auto; background: var(--bg-1); border-top: 1px solid var(--border); scrollbar-width: none; }
+  .s-tabbar::-webkit-scrollbar { display: none; }
+  .s-tabbar .rail-btn { width: auto; min-width: 64px; min-height: 52px; padding: var(--sp-1) var(--sp-2); }
+  .s-tabbar .rail-btn[aria-current="true"]::before { left: 16px; right: 16px; top: -4px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
+  .s-tabbar .rail-sep { width: 1px; height: auto; margin: var(--sp-2) var(--sp-1); }
+  .s-timeline { height: 112px; }
+  .tl-head { height: 36px; }
+  .s-stage { padding: var(--sp-2) var(--sp-3) var(--sp-1); }
+  .s-inspector { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sheet); height: min(72dvh, 640px);
+    border: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-modal);
+    transform: translateY(0); transition: transform var(--dur-slow) var(--ease), visibility var(--dur-slow); }
+  .studio.inspector-off .s-inspector { transform: translateY(105%); visibility: hidden; }
+  .insp-head { padding-top: var(--sp-2); height: 56px; position: relative; }
+  .insp-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border-strong); }
+  .insp-body { padding-bottom: calc(var(--sp-6) + env(safe-area-inset-bottom)); }
+  .sheet-backdrop { display: block; position: fixed; inset: 0; z-index: calc(var(--z-sheet) - 1); background: var(--bg-overlay); animation: fade-in var(--dur) var(--ease); }
+  .studio.inspector-off .sheet-backdrop { display: none; }
+  .btn, .chip, .icon-btn { min-height: 36px; }
+  .s-bar { padding: 0 var(--sp-2); gap: var(--sp-1); }
+  .s-title { flex: 1 1 auto; }
+  .save-state span { display: none; }
+  .toast { bottom: calc(132px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 1365px) and (min-width: 1024px) {
+  .hide-md { display: none; }
+}
+@media (max-height: 800px) and (min-width: 1024px) {
+  .s-stage { padding-top: var(--sp-2); }
+}
+
+/* Rodoma tik telefone / tik kompiuteryje */
+@media (min-width: 1024px) { .hide-desktop, .btn.hide-desktop, .icon-btn.hide-desktop { display: none; } }
+@media (max-width: 1023px) { .hide-compact, .btn.hide-compact, .icon-btn.hide-compact { display: none; } }

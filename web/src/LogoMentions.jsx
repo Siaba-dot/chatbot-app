@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { api, fileUrl, upload } from "./api.js";
 
 // 🏷 Mano logotipai: kai video ištariate pavadinimą (pvz. „ChatGPT“), kadre iššoka to įrankio logotipas.
@@ -23,7 +24,7 @@ export default function LogoMentions({ on, onToggle, setError, setToast }) {
       const r = await upload("/logos", f, { fields: { name, words } });
       setList(r.logos);
       setName(""); setWords("");
-      setToast("Logotipas įkeltas 🏷 – sukurkite peržiūrą iš naujo");
+      setToast("Logotipas įkeltas – sukurkite peržiūrą iš naujo");
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   async function remove(lid) {
@@ -33,7 +34,7 @@ export default function LogoMentions({ on, onToggle, setError, setToast }) {
   return (
     <div className="section card">
       <div className="row" style={{ alignItems: "center", gap: 8 }}>
-        <h3 style={{ margin: 0 }}>🏷 Logotipai, kai juos paminite</h3><span className="spacer" />
+        <h3 style={{ margin: 0 }}>Logotipai, kai juos paminite</h3><span className="spacer" />
         <label className="row" style={{ gap: 6, alignItems: "center", cursor: "pointer" }}>
           <input type="checkbox" checked={!!on} onChange={e => onToggle(e.target.checked)} /> Įjungta
         </label>
@@ -51,7 +52,7 @@ export default function LogoMentions({ on, onToggle, setError, setToast }) {
               <img src={fileUrl(`/logos/${l.id}/image`)} alt="" />
               <div style={{ minWidth: 0 }}><b>{l.name}</b><div className="hint">{l.words}</div></div>
               <span className="spacer" />
-              <button className="btn small ghost danger" onClick={() => remove(l.id)} aria-label="Ištrinti logotipą">✕</button>
+              <button className="btn small ghost danger" onClick={() => remove(l.id)} aria-label="Ištrinti logotipą"><X size={16} aria-hidden /></button>
             </div>
           ))}
         </div>
@@ -70,7 +71,7 @@ export default function LogoMentions({ on, onToggle, setError, setToast }) {
         <input className="input" value={words} maxLength={300} onChange={e => setWords(e.target.value)}
                placeholder="pvz. ChatGPT, čat GPT" /></div>
       <button className="btn gold" disabled={busy || !words.trim()} onClick={() => file.current.click()}>
-        {busy ? "Įkeliama…" : "⬆ Įkelti logotipą"}</button>
+        {busy ? "Įkeliama…" : "Įkelti logotipą"}</button>
       <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden
              onChange={e => { add(e.target.files[0]); e.target.value = ""; }} />
     </div>

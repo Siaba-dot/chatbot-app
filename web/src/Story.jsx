@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 
 // „Gintaro istorija“ – kaip senojoje studijoje (išskleidžiama)
 export default function Story() {
@@ -6,7 +7,7 @@ export default function Story() {
   return (
     <div className="story">
       <button type="button" className="story-head" onClick={() => setOpen(o => !o)} aria-expanded={open}>
-        <span>{open ? "▾" : "▸"}</span> ✦ Gintaro istorija
+        {open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />} Gintaro istorija
       </button>
       {open && (
         <div className="story-body">

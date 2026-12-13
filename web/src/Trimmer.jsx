@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Pause, Play, Square, X } from "lucide-react";
 import { api, fileUrl, upload } from "./api.js";
 
 // ✂ Įrašo karpymas kaip CapCut / Instagram: kadrų juosta, tempiamos pradžios / pabaigos rankenėlės,
@@ -195,9 +196,9 @@ export default function Trimmer({ id, clip, onClose, onSaved, setError, opts, pr
     <div className="modal rec-modal" onPointerMove={move} onPointerUp={up}>
       <div className="rec-box">
         <div className="row" style={{ marginBottom: 10 }}>
-          <h3 className="serif" style={{ margin: 0, fontSize: 22 }}>✂ Karpyti įrašą</h3>
+          <h3 className="serif" style={{ margin: 0, fontSize: 22 }}>Karpyti įrašą</h3>
           <span className="spacer" />
-          <button className="btn small ghost" onClick={onClose}>✕</button>
+          <button className="btn small ghost" onClick={onClose} aria-label="Uždaryti"><X size={16} aria-hidden /></button>
         </div>
         <div className="trim-video">
           <video ref={video} src={fileUrl(`/projects/${id}/clips/${clip.id}/preview`)} playsInline preload="auto"
@@ -224,33 +225,33 @@ export default function Trimmer({ id, clip, onClose, onSaved, setError, opts, pr
         </div>
         <div className="trim-lane">
           {snd && snd.kind === "voice" ? (
-            <div className="lane-bar voice" style={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)})` }} title="Keičiama 🎵 mygtuku prie kadro">🎙 Įgarsinimas</div>
+            <div className="lane-bar voice" style={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)})` }} title="Keičiama mygtuku prie kadro">Įgarsinimas</div>
           ) : musicOn ? (
             <button className="lane-bar" style={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)})` }} onClick={() => setPicker(true)}>
-              {snd.kind === "file" ? `${snd.voice ? "🎙" : "🎵"} ${snd.name}` : `🎵 ${snd.track}`}</button>
+              {snd.kind === "file" ? snd.name : snd.track}</button>
           ) : (
-            <button className="lane-add" onClick={() => setPicker(true)}>＋ Pridėti muziką</button>
+            <button className="lane-add" onClick={() => setPicker(true)}>Pridėti muziką</button>
           )}
         </div>
-        <div className="row" style={{ justifyContent: "space-between", fontSize: 13, color: "var(--muted)", margin: "6px 2px 10px" }}>
-          <span>Pradžia {fmt(a)}</span><b style={{ color: "var(--text)" }}>Liks {(b - a).toFixed(1)} s</b><span>Pabaiga {fmt(b)}</span>
+        <div className="row" style={{ justifyContent: "space-between", fontSize: 13, color: "var(--text-2)", margin: "6px 2px 10px" }}>
+          <span>Pradžia {fmt(a)}</span><b style={{ color: "var(--text-1)" }}>Liks {(b - a).toFixed(1)} s</b><span>Pabaiga {fmt(b)}</span>
         </div>
 
         <div className="row" style={{ justifyContent: "center" }}>
           <button className="btn small" onClick={() => { const na = Math.min(t, b - 0.3); setA(na); }} title="Pradžia ties žymekliu">⟤ Pradžia čia</button>
-          <button className="btn" onClick={toggle} disabled={!ready}>{playing ? "⏸" : "▶"}</button>
+          <button className="btn" onClick={toggle} disabled={!ready} aria-label={playing ? "Pauzė" : "Groti"}>{playing ? <Pause aria-hidden /> : <Play aria-hidden />}</button>
           <button className="btn small" onClick={() => { const nb = Math.max(t, a + 0.3); setB(nb); }} title="Pabaiga ties žymekliu">Pabaiga čia ⟥</button>
         </div>
         <div className="hint" style={{ textAlign: "center", margin: "8px 0" }}>
-          Tempkite geltonas rankenėles arba spustelėkite juostoje. ✂ padalina įrašą ties žymekliu – gautas dalis galėsite perdėlioti ar ištrinti.
+          Tempkite geltonas rankenėles arba spustelėkite juostoje. padalina įrašą ties žymekliu – gautas dalis galėsite perdėlioti ar ištrinti.
         </div>
         <div className="trim-subs">
-          <b>💬 Titrai šiame kadre</b>
+          <b>Titrai šiame kadre</b>
           {mine.length ? mine.map(i => (
             <input key={i} className={"input" + (i === cur ? " now" : "")} value={texts[i] ?? ""}
                    onChange={e => editLine(i, e.target.value)} onBlur={() => commitLine(i)}
                    onFocus={() => { const v = video.current; if (v && span) { try { v.currentTime = Math.max(a, base + projLines[i][0] - span[0] + 0.05); } catch (e) { /* */ } } }} />
-          )) : <div className="hint">{projLines ? "Šiame kadre titrų nėra." : "Titrai atsiras, kai juos paruošite: „💬 Titrai“ → „Paruošti titrus“ (arba spauskite „▶ Peržiūra“)."}</div>}
+          )) : <div className="hint">{projLines ? "Šiame kadre titrų nėra." : "Titrai atsiras, kai juos paruošite: „Titrai“ → „Paruošti titrus“ (arba spauskite „Peržiūra“)."}</div>}
           {mine.length > 0 && <div className="hint">Pataisykite tekstą ir paspauskite už laukelio – išsaugoma iškart. Pakeitus apkarpymą, titrai paruošiami iš naujo.</div>}
         </div>
         {picker && (
@@ -260,21 +261,21 @@ export default function Trimmer({ id, clip, onClose, onSaved, setError, opts, pr
               <b style={{ fontSize: 17 }}>Muzika</b>
             </div>
             <div className="row" style={{ gap: 6, marginBottom: 8, flexWrap: "wrap" }}>
-              <label className="btn small">⬆ Įkelti savo muziką
+              <label className="btn small">Įkelti savo muziką
                 <input type="file" hidden accept="audio/*,video/mp4,video/quicktime,.mp3,.m4a,.wav,.aac,.ogg,.mp4,.mov"
                        onChange={e => { uploadSound(e.target.files[0], false); e.target.value = ""; }} /></label>
-              <label className="btn small">🎙 Įkelti balso įrašą
+              <label className="btn small">Įkelti balso įrašą
                 <input type="file" hidden accept="audio/*,video/mp4,video/quicktime,.mp3,.m4a,.wav,.aac,.ogg,.mp4,.mov"
                        onChange={e => { uploadSound(e.target.files[0], true); e.target.value = ""; }} /></label>
               {upBusy > 0 && <span className="hint">Įkeliama {Math.round(upBusy * 100)}%…</span>}
             </div>
             {snd && snd.kind === "file" && (
               <div className={"music-row" + (!pick ? " on" : "")} onClick={() => setPick("")} style={{ marginBottom: 6 }}>
-                <div className="info"><b>{snd.voice ? "🎙" : "🎵"} {snd.name}</b><span>Jūsų įkeltas {snd.voice ? "balso įrašas" : "garsas"} · {snd.length} s</span></div>
+                <div className="info"><b>{snd.name}</b><span>Jūsų įkeltas {snd.voice ? "balso įrašas" : "garsas"} · {snd.length} s</span></div>
               </div>
             )}
             <div className="hint" style={{ marginBottom: 6 }}>Įkelkite tik tokią muziką, kurią turite teisę naudoti. Tinka MP3, M4A, WAV ar MP4 (paimamas garsas).</div>
-            <input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Ieškoti studijos muzikos" />
+            <input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="Ieškoti studijos muzikos" />
             <div className="chips" style={{ margin: "8px 0" }}>{Object.keys(MOODS).map(m => (
               <button key={m} type="button" className={"chip" + (mood === m ? " on" : "")} onClick={() => setMood(m)}>{m}</button>))}</div>
             <div className="music-list">
@@ -282,7 +283,7 @@ export default function Trimmer({ id, clip, onClose, onSaved, setError, opts, pr
                 <div key={name} className={"music-row" + (pick === name ? " on" : "")} onClick={() => setPick(name)}>
                   <div className="info"><b>{name}</b><span>{desc}</span></div>
                   <button className="play" onClick={e => { e.stopPropagation(); playSample(name); }}
-                          aria-label="Perklausyti">{playingSample === name ? "■" : "▶"}</button>
+                          aria-label="Perklausyti">{playingSample === name ? <Square size={14} aria-hidden /> : <Play size={14} aria-hidden />}</button>
                 </div>
               ))}
               {!lib.length && <div className="hint" style={{ padding: 10 }}>Nieko nerasta.</div>}
@@ -303,7 +304,7 @@ export default function Trimmer({ id, clip, onClose, onSaved, setError, opts, pr
           </div>
         )}
         <div className="row">
-          <button className="btn" onClick={split} disabled={busy || !canSplit}>✂ Padalinti ties {fmt(t)}</button>
+          <button className="btn" onClick={split} disabled={busy || !canSplit}>Padalinti ties {fmt(t)}</button>
           <span className="spacer" />
           <button className="btn ghost" onClick={() => { setA(0); setB(dur); }} disabled={busy}>Atstatyti</button>
           <button className="btn gold" onClick={save} disabled={busy}>{busy ? "…" : "Išsaugoti"}</button>

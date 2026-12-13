@@ -65,7 +65,7 @@ export default function AnalysisStats({ id, a, setError, onChange }) {
 
   return (
     <div style={{ marginTop: 14 }}>
-      <h4 style={{ margin: "0 0 6px" }}>📊 Tikri rezultatai{s && s.platform ? ` · ${s.platform}` : ""}</h4>
+      <h4 style={{ margin: "0 0 6px" }}>Tikri rezultatai{s && s.platform ? ` · ${s.platform}` : ""}</h4>
       <input ref={file} type="file" accept="image/*" multiple hidden onChange={e => { send(e.target.files); e.target.value = ""; }} />
       {!s ? (
         <>
@@ -73,7 +73,7 @@ export default function AnalysisStats({ id, a, setError, onChange }) {
             ekrano nuotraukų (Instagram – „Peržiūrėti statistiką“, TikTok – „Analytics“, YouTube Studio) – ištrauksiu
             skaičius ir parodysiu, kur žiūrovai nustojo žiūrėti ir kas tuo metu vyko video.</div>
           <button className="btn small accent" style={{ marginTop: 8 }} disabled={busy} onClick={() => file.current.click()}>
-            {busy ? "Skaitau statistiką…" : "📷 Įkelti statistikos nuotraukas"}</button>
+            {busy ? "Skaitau statistiką…" : "Įkelti statistikos nuotraukas"}</button>
         </>
       ) : (
         <>
@@ -85,10 +85,10 @@ export default function AnalysisStats({ id, a, setError, onChange }) {
               <li key={i}><span className="hint">{fmt(d.at)}</span> <b>Žiūrovai išeina:</b> {d.what}{d.why && <div className="hint">{d.why}</div>}</li>
             ))}</ul>
           )}
-          {s.lessons.length > 0 && <ul className="plain-list" style={{ marginTop: 6 }}>{s.lessons.map((l, i) => <li key={i}>💡 {l}</li>)}</ul>}
+          {s.lessons.length > 0 && <ul className="plain-list" style={{ marginTop: 6 }}>{s.lessons.map((l, i) => <li key={i}>{l}</li>)}</ul>}
           <div className="row" style={{ gap: 6, marginTop: 8 }}>
-            <button className="btn small ghost" disabled={busy} onClick={() => file.current.click()}>{busy ? "Skaitau…" : "🔄 Atnaujinti statistiką"}</button>
-            <button className="btn small ghost danger" onClick={remove}>✕ Pašalinti</button>
+            <button className="btn small ghost" disabled={busy} onClick={() => file.current.click()}>{busy ? "Skaitau…" : "Atnaujinti statistiką"}</button>
+            <button className="btn small ghost danger" onClick={remove}>Pašalinti</button>
           </div>
         </>
       )}

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { X } from "lucide-react";
 
 // 📊 „Iš ataskaitos į Excel ir Word“ nustatymai: asistentas, pokalbio žinutės, ataskaitos eilutės, antraštė ir
 // skaitymo pauzės. Sumą, didžiausią mėnesį ir trukmę apskaičiuoja serveris – čia tik įvedami duomenys.
@@ -35,7 +36,7 @@ export default function OfficeFxEditor({ item, office, busy, onSave, onCancel })
           <span className="hint">€</span>
           {d.rows.length > 1 && (
             <button type="button" className="btn small ghost danger" aria-label="Pašalinti eilutę"
-                    onClick={() => setD(x => ({ ...x, rows: x.rows.filter((_, j) => j !== i) }))}>✕</button>
+                    onClick={() => setD(x => ({ ...x, rows: x.rows.filter((_, j) => j !== i) }))} aria-label="Pašalinti eilutę"><X size={16} aria-hidden /></button>
           )}
         </div>
       ))}
@@ -65,7 +66,7 @@ export default function OfficeFxEditor({ item, office, busy, onSave, onCancel })
       <div className="hint">Lentelė ir suvestinė kuriamos iš tų pačių eilučių: suma ir didžiausias mėnuo perskaičiuojami
         automatiškai. Ilgesnės pauzės pailgina visą efektą.</div>
       <div className="row" style={{ gap: 6, marginTop: 8 }}>
-        <button type="button" className="btn small gold" disabled={busy} onClick={() => onSave(d)}>✓ Išsaugoti ir peržiūrėti</button>
+        <button type="button" className="btn small gold" disabled={busy} onClick={() => onSave(d)}>Išsaugoti ir peržiūrėti</button>
         <button type="button" className="btn small ghost" onClick={onCancel}>Atšaukti</button>
       </div>
     </div>
