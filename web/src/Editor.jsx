@@ -41,7 +41,7 @@ export default function Editor({ id, user, onLogout }) {
   const [inspW, setInspW] = usePref("inspector_w", null);  // nustatymų skydelio plotis (tempiamas)
   const [tlH, setTlH] = usePref("timeline_h", null);       // laiko juostos aukštis (tempiamas)
   const playerRef = useRef(null);                          // matomas grotuvas (peržiūra / galutinis) – laiko juostos žymekliui
-  const [saving, setSaving] = useState(false);       // nustatymai dar nenusiųsti į serverį
+  const [saveState, setSaveState] = useState("saved");  // saved | saving | error – nustatymų įrašymo būsena
   const [job, setJob] = useState(null);
   const [uploads, setUploads] = useState([]);
   const [error, setError] = useState("");
@@ -49,6 +49,8 @@ export default function Editor({ id, user, onLogout }) {
   const [toast, setToast] = useState("");
   const [lines, setLines] = useState(null);
   const saveTimer = useRef(null);
+  const pending = useRef({});                     // pakeisti, bet dar nenusiųsti nustatymų laukai
+  const saveChain = useRef(Promise.resolve());    // įrašymai siunčiami nuosekliai – senesnis atsakymas nenugožia naujesnio
   const linesSaving = useRef(Promise.resolve());  // vykstantis titrų išsaugojimas – video kuriamas tik po jo
   const fileInput = useRef(null);
   const camInput = useRef(null);
@@ -85,24 +87,49 @@ export default function Editor({ id, user, onLogout }) {
   }, []);
 
   // ---------- nustatymai: keičiam vietoje, į serverį – po akimirkos ----------
+  // Visi pakeisti laukai kaupiami (ne tik paskutinis) ir siunčiami po vieną užklausą iš eilės.
+  function flushSettings() {
+    clearTimeout(saveTimer.current);
+    const patch = pending.current;
+    if (!Object.keys(patch).length) return saveChain.current;
+    pending.current = {};
+    setSaveState("saving");
+    const p = saveChain.current.catch(() => {}).then(() => api(`/projects/${id}/settings`, { method: "PUT", body: { settings: patch } }))
+      .then(np => {
+        setProj(np);
+        if (patch.fx_items && np.settings && !pending.current.fx_items) setS(x => ({ ...x, fx_items: np.settings.fx_items }));  // serverio trukmės
+        if (!np.prepared) setLines(null);
+        setSaved(n => n + 1);
+        if (saveChain.current === p && !Object.keys(pending.current).length) setSaveState("saved");
+      }, e => {
+        pending.current = { ...patch, ...pending.current };  // neprarandam – bus išsiųsta kartojant
+        setSaveState("error");
+        setError("Nepavyko išsaugoti nustatymų: " + e.message);
+        throw e;
+      });
+    saveChain.current = p;
+    return p;
+  }
+  function saveSettingsNow(patch) {  // prieš kuriant video ar paleidžiant AI – sulaukti visų įrašymų
+    pending.current = { ...pending.current, ...patch };
+    return flushSettings();
+  }
   function set(patch) {
-    setS(prev => {
-      const next = { ...prev, ...patch };
-      clearTimeout(saveTimer.current);
-      setSaving(true);
-      saveTimer.current = setTimeout(async () => {
-        try {
-          const p = await api(`/projects/${id}/settings`, { method: "PUT", body: { settings: patch } });
-          setProj(p);
-          if (patch.fx_items && p.settings) setS(x => ({ ...x, fx_items: p.settings.fx_items }));  // serverio trukmės
-          if (!p.prepared) setLines(null);
-          setSaved(n => n + 1);
-        } catch (e) { setError(e.message); } finally { setSaving(false); }
-      }, 450);
-      return next;
-    });
+    setS(prev => ({ ...prev, ...patch }));
+    pending.current = { ...pending.current, ...patch };
+    setSaveState("saving");
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => flushSettings().catch(() => {}), 450);
     setShow("live");
   }
+  useEffect(() => {  // išeinant – išsiųsti, kas liko; uždarant kortelę su neišsaugotais pakeitimais – perspėti
+    const warn = e => { if (Object.keys(pending.current).length) { e.preventDefault(); e.returnValue = ""; } };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      if (Object.keys(pending.current).length) flushSettings().catch(() => {});
+    };
+  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
   const setAnim = (k, v) => set({ anims: { ...s.anims, [k]: v } });
   // 🪟 „Fonas viršuje“: keičiant išdėstymą peržiūros lange rodomi sluoksniai (ne stiliaus kadras)
   const setLayout = patch => { set(patch); if (patch.split_bg && patch.split_bg.on) setShow("layout"); };
@@ -210,8 +237,8 @@ export default function Editor({ id, user, onLogout }) {
         setToast(r.note || `Titrai paruošti: ${(r.words || []).length} žodž.`);
         openTool("subs");
       } else {
-        await flushLines();
-        await api(`/projects/${id}/settings`, { method: "PUT", body: { settings: settingsNow || s } });
+        await saveSettingsNow(settingsNow || s);
+        await flushLines().catch(e => { throw new Error("Titrų išsaugoti nepavyko: " + e.message); });  // video nekuriamas, tekstas lieka
         const j = await api(`/projects/${id}/render`, { method: "POST", body: { quick: kind === "preview" } });
         setJob(j);
         await waitJob(j.id, setJob);
@@ -250,7 +277,7 @@ export default function Editor({ id, user, onLogout }) {
   async function autoFromText(text, voice) {  // 🎙 įgarsinimo tekstas -> automatiškai parinkti vaizdai
     setError("");
     try {
-      await api(`/projects/${id}/settings`, { method: "PUT", body: { settings: s } });
+      await saveSettingsNow(s);
       let sector = "kita";
       try { sector = localStorage.getItem("sg_sector") || "kita"; } catch (e) { /* */ }
       const j = await api(`/projects/${id}/auto_video`, { method: "POST", body: { sector, text, scenes: [], voice } });
@@ -293,7 +320,7 @@ export default function Editor({ id, user, onLogout }) {
   async function autoEdit() {  // 🪄 automatinis montažas (pradinė versija išsaugoma)
     setError("");
     try {
-      await api(`/projects/${id}/settings`, { method: "PUT", body: { settings: s } });
+      await saveSettingsNow(s);
       const j = await api(`/projects/${id}/auto_edit`, { method: "POST" });
       setJob(j);
       await waitJob(j.id, setJob);
@@ -325,18 +352,21 @@ export default function Editor({ id, user, onLogout }) {
     return p && p.prepared ? (p.line_texts || (p.lines || []).map(l => l[2])) : null;
   }
 
+  // Titrai siunčiami iš eilės; nesėkmė perduodama laukiančiam (pvz. video kūrimui), pataisytas tekstas lieka redaktoriuje
   function saveLines(next) {
     setLines(next);
-    const p = linesSaving.current.then(() => api(`/projects/${id}/lines`, { method: "PUT", body: { lines: next } }))
-      .then(setProj, e => setError(e.message));
+    const p = linesSaving.current.catch(() => {})
+      .then(() => api(`/projects/${id}/lines`, { method: "PUT", body: { lines: next } }))
+      .then(setProj);
+    p.catch(e => setError("Titrų išsaugoti nepavyko: " + e.message));
     linesSaving.current = p;
     return p;
   }
 
-  // ✍ pataisyti, bet dar neišsaugoti titrai (pvz. iškart paspaudus „Kurti video“) išsaugomi prieš kuriant video
+  // ✍ pataisyti, bet dar neišsaugoti (ar nepavykę išsaugoti) titrai išsaugomi prieš kuriant video
   async function flushLines() {
-    if (lines && proj && proj.prepared && JSON.stringify(lines) !== JSON.stringify(savedLines(proj))) saveLines(lines);
-    await linesSaving.current;
+    if (lines && proj && proj.prepared && JSON.stringify(lines) !== JSON.stringify(savedLines(proj))) await saveLines(lines);
+    else await linesSaving.current.catch(() => {});
   }
 
   // 📐 kiti formatai (16:9, 4:5) kuriami po pagrindinio video – sekam eigą ir atnaujinam, kai paruošti
@@ -367,10 +397,10 @@ export default function Editor({ id, user, onLogout }) {
     if (selected === cid && tool === "clip" && inspectorOpen) { setSelected(null); setTool("media"); return; }
     setSelected(cid); openTool("clip");
   }
-  function exportVideo() {
+  function exportVideo() {  // nėra video arba projektas pakeistas po jo sukūrimo – kuriamas naujas
     const fin = proj.outputs && proj.outputs.final;
     openTool("export");
-    if (!fin && proj.clips.length && !job) run("final");
+    if ((!fin || fin.stale) && proj.clips.length && !job) run("final");
   }
   async function confirmRemoveClip(c) {
     if (!window.confirm(`Pašalinti „${c.name}“ iš projekto?`)) return;
@@ -409,7 +439,7 @@ export default function Editor({ id, user, onLogout }) {
   return (
     <div className={"studio" + (railMin ? " rail-min" : "") + (inspectorOpen ? "" : " inspector-off") + (focus ? " focus" : "")}
          style={{ ...(inspW ? { "--inspector-w": inspW + "px" } : {}), ...(tlH ? { "--timeline-h": tlH + "px" } : {}) }}>
-      <StudioBar proj={proj} user={user} saving={saving} job={job} hasClips={hasClips}
+      <StudioBar proj={proj} user={user} saveState={saveState} onRetrySave={() => flushSettings().catch(() => {})} job={job} hasClips={hasClips}
         title={GENERIC_TITLE.test(proj.title) ? "" : proj.title} onRename={rename}
         onPreview={() => run("preview")} onExport={exportVideo} onStop={stopJob} onDelete={removeProject} onLogout={onLogout}
         inspectorOpen={inspectorOpen && !focus} previewReady={!!out.preview}

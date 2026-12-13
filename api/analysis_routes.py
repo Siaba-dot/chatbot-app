@@ -24,7 +24,7 @@ def _analysis(proj, aid):
     return a
 
 
-def register(app, current_user, load, pdir, save, public, max_upload, ai=None, **_):
+def register(app, current_user, load, pdir, save, public, max_upload, ai=None, update=None, **_):
     @app.post("/api/projects/{pid}/analyses/{aid}/stats")
     def analysis_stats(pid: str, aid: str, files: List[UploadFile] = File(...), user=Depends(current_user)):
         """Statistikos ekrano nuotraukos (1–4) -> tikri video rezultatai prie analizės."""
@@ -56,16 +56,14 @@ def register(app, current_user, load, pdir, save, public, max_upload, ai=None, *
                 _busy.discard(user["username"])
         if not any(stats.get(k) is not None for k in analyzer.COUNTS + ("avg_watch_s", "full_watch_pct")):
             raise HTTPException(400, "Nuotraukose neradau statistikos skaičių – įkelkite „Insights“ / „Analytics“ ekraną.")
-        proj = load(user, pid)
-        a = _analysis(proj, aid)
-        a["stats"] = dict(stats, at=time.time())
-        save(user, proj)
+        with update(user, pid) as proj:
+            a = _analysis(proj, aid)
+            a["stats"] = dict(stats, at=time.time())
         return a
 
     @app.delete("/api/projects/{pid}/analyses/{aid}/stats")
     def analysis_stats_delete(pid: str, aid: str, user=Depends(current_user)):
-        proj = load(user, pid)
-        a = _analysis(proj, aid)
-        a.pop("stats", None)
-        save(user, proj)
+        with update(user, pid) as proj:
+            a = _analysis(proj, aid)
+            a.pop("stats", None)
         return a

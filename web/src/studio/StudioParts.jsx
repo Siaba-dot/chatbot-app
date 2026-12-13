@@ -1,8 +1,8 @@
 // Studijos rėmas: projekto juosta (viršuje), įrankių juosta (kairėje / telefone – apačioje), peržiūra (centre).
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft, Captions, Check, Clapperboard, Download, Film, Gauge, Hand, LoaderCircle, Maximize2, MessageSquare, Mic, Minimize2,
-  Music, Palette, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Play, Sparkles, Square, Trash2, Type, WandSparkles,
+  ArrowLeft, Captions, Check, CircleAlert, Clapperboard, Download, Film, Gauge, Hand, LoaderCircle, Maximize2, MessageSquare, Mic, Minimize2,
+  Music, Palette, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Play, RotateCw, Sparkles, Square, Trash2, Type, WandSparkles,
 } from "lucide-react";
 import { fileUrl } from "../api.js";
 import { SplitLayoutEditor } from "../SplitLayout.jsx";
@@ -46,7 +46,7 @@ function JobChip({ job, onStop }) {
   );
 }
 
-export function StudioBar({ proj, user, saving, job, hasClips, title, onRename, onPreview, onExport, onStop, onDelete, onLogout,
+export function StudioBar({ proj, user, saveState, onRetrySave, job, hasClips, title, onRename, onPreview, onExport, onStop, onDelete, onLogout,
   inspectorOpen, toggleInspector, previewReady }) {
   const busy = !!job;
   return (
@@ -56,10 +56,17 @@ export function StudioBar({ proj, user, saving, job, hasClips, title, onRename, 
       <div className="s-title">
         <input key={proj.title} defaultValue={title} aria-label="Projekto pavadinimas" maxLength={80}
                placeholder="Pavadinkite projektą" onBlur={e => onRename(e.target.value)} onKeyDown={e => e.key === "Enter" && e.target.blur()} />
-        <span className="save-state" aria-live="polite">
-          {saving ? <LoaderCircle className="spin" aria-hidden /> : <Check aria-hidden />}
-          <span>{saving ? "Saugoma…" : "Išsaugota"}</span>
-        </span>
+        {saveState === "error" ? (
+          <span className="save-state is-error" role="alert">
+            <CircleAlert aria-hidden /><span>Nepavyko išsaugoti</span>
+            <IconButton icon={RotateCw} label="Bandyti išsaugoti dar kartą" size="sm" onClick={onRetrySave} />
+          </span>
+        ) : (
+          <span className="save-state" aria-live="polite">
+            {saveState === "saving" ? <LoaderCircle className="spin" aria-hidden /> : <Check aria-hidden />}
+            <span>{saveState === "saving" ? "Saugoma…" : "Išsaugota"}</span>
+          </span>
+        )}
       </div>
       <div className="actions">
         {busy && <JobChip job={job} onStop={onStop} />}

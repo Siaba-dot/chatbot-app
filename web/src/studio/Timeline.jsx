@@ -13,29 +13,41 @@ const GAP = 4;      // tarpas tarp klipų (sutampa su .tl-track gap)
 const PAD = 12;     // kairysis vidinis tarpas (sutampa su .tl-content padding)
 export const clipLength = c => (c.image ? 3 : c.trim ? c.trim[1] - c.trim[0] : c.duration || 3);
 
-// Klipų vietos juostoje: [{ start, len, x, w }] ir laiko <-> taško perskaičiavimas (tiesiškai kiekviename klipe)
-function useLayout(clips, scale) {
-  return useMemo(() => {
-    let t = 0, x = PAD;
-    const seg = clips.map(c => {
-      const len = clipLength(c), w = Math.max(MIN_W, Math.round(len * scale));
-      const s = { start: t, len, x, w };
-      t += len; x += w + GAP;
-      return s;
-    });
-    const total = t;
-    const tToX = time => {
-      if (!seg.length) return PAD;
-      const k = seg.find(s => time < s.start + s.len) || seg[seg.length - 1];
-      return k.x + (Math.min(Math.max(time - k.start, 0), k.len) / k.len) * k.w;
-    };
-    const xToT = px => {
-      if (!seg.length) return 0;
-      const k = seg.find(s => px < s.x + s.w + GAP) || seg[seg.length - 1];
-      return k.start + (Math.min(Math.max(px - k.x, 0), k.w) / k.w) * k.len;
-    };
-    return { seg, total, tToX, xToT, end: x };
-  }, [clips, scale]);
+// Klipų vietos juostoje: [{ start, len, x, w }] ir video laiko <-> taško perskaičiavimas (tiesiškai kiekviename klipe).
+// Kai medžiaga paruošta, klipų ribos imamos iš serverio (clip_spans – sumontuoto video laikas, iškirpus pauzes;
+// nuotraukos trukmė pagal įgarsinimą) ir dalijamos iš greičio – žymeklis sutampa su tuo, kas groja.
+// Kitaip – apytiksliai pagal klipų trukmes (nuotrauka – 3 s), proporcingai grotuvo trukmei.
+export function layoutClips(clips, scale, spans, speed = 1) {
+  const sp = clips.map(c => spans && spans[c.id]);
+  const exact = clips.length > 0 && sp.every(x => Array.isArray(x) && x[1] > x[0]);
+  const k = speed > 0 ? speed : 1;
+  let t = 0, x = PAD;
+  const seg = clips.map((c, i) => {
+    const start = exact ? sp[i][0] / k : t;
+    const len = exact ? (sp[i][1] - sp[i][0]) / k : clipLength(c);
+    const w = Math.max(MIN_W, Math.round(len * scale));
+    const s = { start, len, x, w };
+    t = start + len; x += w + GAP;
+    return s;
+  });
+  const total = t;
+  const tToX = time => {
+    if (!seg.length) return PAD;
+    const g = seg.find(s => time < s.start + s.len) || seg[seg.length - 1];
+    return g.x + (Math.min(Math.max(time - g.start, 0), g.len) / g.len) * g.w;
+  };
+  const xToT = px => {
+    if (!seg.length) return 0;
+    const g = seg.find(s => px < s.x + s.w + GAP) || seg[seg.length - 1];
+    return g.start + (Math.min(Math.max(px - g.x, 0), g.w) / g.w) * g.len;
+  };
+  // grotuvo laikas <-> juostos laikas: tiksliai – tas pats; apytiksliai – proporcingai video trukmei
+  const fromVideo = (vt, vdur) => (exact ? vt : (Math.min(vt / vdur, 1) * total));
+  const toVideo = (tt, vdur) => (exact ? Math.min(tt, vdur) : (tt / total) * vdur);
+  return { seg, total, tToX, xToT, fromVideo, toVideo, exact, end: x };
+}
+function useLayout(clips, scale, spans, speed) {
+  return useMemo(() => layoutClips(clips, scale, spans, speed), [clips, scale, spans, speed]);
 }
 
 // Liniuotės padalos: žingsnis pagal mastelį, kad užrašai nesusilietų
@@ -70,8 +82,7 @@ function usePlayhead(playerRef, L, headRef, timeRef, scrollRef) {
         const ok = !!(v && v.duration && isFinite(v.duration) && L.total > 0);
         if (ok !== lastShown) { el.hidden = !ok; lastShown = ok; }
         if (ok) {
-          const t = Math.min(v.currentTime / v.duration, 1) * L.total;
-          const x = L.tToX(t);
+          const x = L.tToX(L.fromVideo(v.currentTime, v.duration));
           if (Math.abs(x - lastX) > 0.2) {
             el.style.transform = `translateX(${x}px)`;
             if (timeRef.current) timeRef.current.textContent = fmtTime(v.currentTime);
@@ -95,7 +106,7 @@ export default function Timeline({ id, proj, s, uploads, selected, onSelect, onR
   const [over, setOver] = useState(false);     // failai tempiami virš juostos
   const [scale, setScale] = usePref("tl_zoom", DEFAULT_ZOOM);
   const clips = proj.clips;
-  const L = useLayout(clips, scale);
+  const L = useLayout(clips, scale, proj.prepared ? proj.clip_spans : null, s.speed || 1);
   const scrollRef = useRef(null), headRef = useRef(null), timeRef = useRef(null);
   usePlayhead(playerRef, L, headRef, timeRef, scrollRef);
 
@@ -113,7 +124,7 @@ export default function Timeline({ id, proj, s, uploads, selected, onSelect, onR
   const seekAt = px => {
     const t = L.xToT(px);
     const v = playerRef && playerRef.current;
-    if (v && v.duration && isFinite(v.duration)) { v.currentTime = (t / L.total) * v.duration; v.pause(); }
+    if (v && v.duration && isFinite(v.duration)) { v.currentTime = L.toVideo(t, v.duration); v.pause(); }
     else if (onSeek && L.total) onSeek(t);
   };
 
@@ -198,24 +209,24 @@ export default function Timeline({ id, proj, s, uploads, selected, onSelect, onR
             )}
             {clips.map((c, i) => {
               const thumb = fileUrl(`/projects/${id}/clips/${c.id}/thumb`, c.background ? "&bg=" + c.background : "");
-              const w = L.seg[i].w;
+              const w = L.seg[i].w, len = L.exact ? L.seg[i].len : clipLength(c);
               return (
                 <button key={c.id} type="button" role="option" aria-selected={selected === c.id} draggable
                         className={"tl-clip" + (drag === i ? " dragging" : "") + (w < 96 ? " narrow" : "")}
                         style={{ width: w, backgroundImage: `url("${thumb}")` }}
-                        title={`${c.name} · ${fmtDur(clipLength(c))} · Alt + ← → – perkelti`}
-                        aria-label={`${i + 1}. ${c.name}, ${fmtDur(clipLength(c))}`}
+                        title={`${c.name} · ${fmtDur(len)} · Alt + ← → – perkelti`}
+                        aria-label={`${i + 1}. ${c.name}, ${fmtDur(len)}`}
                         onClick={() => {
                           onSelect(c.id);
                           const v = playerRef && playerRef.current;  // grotuvas atidarytas – peršokam į klipo pradžią
-                          if (v && v.duration && isFinite(v.duration) && L.total) { v.currentTime = (L.seg[i].start / L.total) * v.duration; v.pause(); }
+                          if (v && v.duration && isFinite(v.duration) && L.total) { v.currentTime = L.toVideo(L.seg[i].start, v.duration); v.pause(); }
                         }}
                         onKeyDown={e => keyClip(e, i)}
                         onDragStart={e => { setDrag(i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); }}
                         onDragEnd={() => { setDrag(null); setTarget(null); }}
                         onDragOver={e => overClip(e, i)}
                         onDrop={e => { if (!onFiles(e)) { e.preventDefault(); place(target ?? i); } }}>
-                  <span className="dur">{fmtDur(clipLength(c))}</span>
+                  <span className="dur">{fmtDur(len)}</span>
                   <span className="cap">
                     {c.image && <ImageIcon aria-label="Nuotrauka" />}
                     {c.muted && <VolumeX aria-label="Nutildyta" />}

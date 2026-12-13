@@ -38,6 +38,8 @@
 .s-title input::placeholder { color: var(--text-3); font-weight: var(--fw-regular); }
 .save-state { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .save-state svg { width: 14px; height: 14px; }
+.save-state.is-error { color: var(--danger); gap: 4px; }
+.save-state.is-error .icon-btn svg { width: 14px; height: 14px; }
 .s-bar .actions { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
 .job-chip { display: inline-flex; align-items: center; gap: var(--sp-2); height: var(--h-sm); padding: 0 var(--sp-1) 0 var(--sp-3);
   border-radius: var(--r-full); background: var(--bg-2); font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; }
