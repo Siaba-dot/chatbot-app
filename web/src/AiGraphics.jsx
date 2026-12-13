@@ -1,4 +1,5 @@
 import React from "react";
+import { InfoTip } from "./ui/index.jsx";
 
 // 🤖 Grafika video apie DI ir automatizavimą. Naršyklė tik renkasi – kur ir ką dėti, sprendžia serveris
 // pagal tai, ką sakote (DI pokalbis, schema, sutaupytas laikas, prieš ir po, žingsnių sąrašas, prompto kortelė).
@@ -16,9 +17,9 @@ export default function AiGraphics({ opts, s, set, setAnim }) {
   const toggle = k => set({ gfx_kinds: s.gfx_kinds.includes(k) ? s.gfx_kinds.filter(x => x !== k) : [...s.gfx_kinds, k] });
   return (
     <div className="section card">
-      <h3 style={{ marginTop: 0 }}>DI ir automatizavimas</h3>
-      <div className="hint">Grafika atsiranda tada, kai apie tai kalbate. Šablonai „DI technologijos“ ir
-        „Automatizavimas“ (skiltis „Išvaizda“) prideda tamsų neoninį stilių ir „kodo“ šriftą titrams.</div>
+      <h3 style={{ marginTop: 0 }}>DI ir automatizavimas
+        <InfoTip>Grafika atsiranda tada, kai apie tai kalbate. Šablonai „DI technologijos“ ir „Automatizavimas“ prideda
+        tamsų stilių ir „kodo“ šriftą titrams. Ekrano įrašas telefono ar kompiuterio rėmelyje – skiltyje „Intarpai“.</InfoTip></h3>
       <div className="ai-kinds">
         {kinds.map(k => (
           <label key={k} className={"ai-kind" + (s.gfx_kinds.includes(k) ? " on" : "")}>
@@ -47,8 +48,6 @@ export default function AiGraphics({ opts, s, set, setAnim }) {
             <input className="input" value={pc.word} maxLength={16} onChange={e => setPc({ word: e.target.value })} /></div>
         </>
       )}
-      <div className="hint" style={{ marginTop: 8 }}>Ekrano įrašą telefono ar kompiuterio rėmelyje rasite skiltyje
-        „Intarpai“ – režimas „Ekrano įrašas telefone / kompiuteryje“ (jūsų veidas lieka kitoje ekrano pusėje).</div>
     </div>
   );
 }
