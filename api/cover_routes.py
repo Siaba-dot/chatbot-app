@@ -105,7 +105,7 @@ def make(choice, d, src, out, settings, w, h, to_src=None):
             os.unlink(base)
 
 
-def register(app, current_user, load, pdir, save, public, max_upload, prep=None, **_):
+def register(app, current_user, load, pdir, save, public, max_upload, prep=None, update=None, **_):
     def _final(proj):
         fin = (proj.get("outputs") or {}).get("final")
         if not fin:
@@ -188,10 +188,15 @@ def register(app, current_user, load, pdir, save, public, max_upload, prep=None,
                 f["cover"] = name
                 if f["fmt"] == main:
                     fin["cover"] = name
-            if fin.get("formats"):
-                fin["formats"] = fmts
-            fin["cover_at"] = time.time()
-            save(user, proj)
+            covers = {f["fmt"]: f["cover"] for f in fmts}
+            with update(user, pid) as proj:  # viršeliai sukurti – įrašomi į naujausią projekto būseną
+                proj["cover"] = clean({"t": body.t, "text": body.text, "photo": body.use_photo})
+                cur = proj["outputs"].get("final") or {}
+                if cur.get("formats"):
+                    cur["formats"] = [dict(f, cover=covers.get(f["fmt"], f.get("cover"))) for f in cur["formats"]]
+                if main in covers:
+                    cur["cover"] = covers[main]
+                cur["cover_at"] = time.time()
         finally:
             with _busy_lock:
                 _busy.discard(user["username"])

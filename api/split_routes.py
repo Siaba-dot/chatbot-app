@@ -53,11 +53,11 @@ def _drop(d, name):
         os.unlink(os.path.join(d, name))
 
 
-def register(app, current_user, load, pdir, save, public, max_upload, **_):
+def register(app, current_user, load, pdir, save, public, max_upload, update=None, **_):
     @app.post("/api/projects/{pid}/split_bg")
     def split_bg_upload(pid: str, file: UploadFile = File(...), user=Depends(current_user)):
         """Viršutinis fonas: nuotrauka arba video (garsas nenaudojamas). Įjungia išdėstymą „Fonas viršuje“."""
-        proj = load(user, pid)
+        load(user, pid)
         d = pdir(user, pid)
         with _busy_lock:
             if user["username"] in _busy:
@@ -71,20 +71,19 @@ def register(app, current_user, load, pdir, save, public, max_upload, **_):
                 os.unlink(tmp)
             with _busy_lock:
                 _busy.discard(user["username"])
-        cur = dict(proj["settings"].get("split_bg") or {})
-        _drop(d, cur.get("file"))
-        cur.update(on=True, file=name, kind=kind)
-        proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], split_bg=cur))
-        save(user, proj)
+        with update(user, pid) as proj:  # failas paruoštas – keičiam naujausią projekto būseną
+            cur = dict(proj["settings"].get("split_bg") or {})
+            _drop(d, cur.get("file"))
+            cur.update(on=True, file=name, kind=kind)
+            proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], split_bg=cur))
         return public(proj)
 
     @app.delete("/api/projects/{pid}/split_bg")
     def split_bg_remove(pid: str, user=Depends(current_user)):
         """Išjungti „Fonas viršuje“ ir ištrinti viršutinį foną (padėtis ir slankikliai išlieka)."""
-        proj = load(user, pid)
-        cur = dict(proj["settings"].get("split_bg") or {})
-        _drop(pdir(user, pid), cur.get("file"))
-        cur.update(on=False, file="", kind="")
-        proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], split_bg=cur))
-        save(user, proj)
+        with update(user, pid) as proj:
+            cur = dict(proj["settings"].get("split_bg") or {})
+            _drop(pdir(user, pid), cur.get("file"))
+            cur.update(on=False, file="", kind="")
+            proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], split_bg=cur))
         return public(proj)

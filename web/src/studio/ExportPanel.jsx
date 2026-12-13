@@ -1,6 +1,6 @@
 // Eksportas: galutinis video visais formatais, viršelis, aprašymas ir įkėlimas į socialinius tinklus.
 import React, { useEffect, useRef, useState } from "react";
-import { Archive, Copy, Download, Image as ImageIcon, LoaderCircle, RefreshCw, Share2, Upload, Video } from "lucide-react";
+import { Archive, Copy, Download, History, Image as ImageIcon, LoaderCircle, RefreshCw, Share2, Upload, Video } from "lucide-react";
 import { fileUrl } from "../api.js";
 import CoverPicker from "../CoverPicker.jsx";
 import { Button, EmptyState } from "../ui/index.jsx";
@@ -109,8 +109,16 @@ export default function ExportPanel({ id, proj, s, busy, hasClips, fmtJob, share
   const formats = fin.formats || [{ fmt: s.format, file: "reels.mp4", cover: fin.cover }];
   return (
     <div className="result">
+      {fin.stale && (
+        <div className="alert info" role="status">
+          <History aria-hidden />
+          <span className="msg"><b>Projektas pakeistas. Atnaujinkite vaizdo įrašą.</b> Žemiau – ankstesnės versijos failas;
+            jis lieka atsisiunčiamas, kol bus paruoštas naujas.</span>
+        </div>
+      )}
       <div className="btn-row">
-        <Button icon={RefreshCw} disabled={busy || !hasClips} onClick={onRender} tip="Sukurti iš naujo su dabartiniais nustatymais">Kurti iš naujo</Button>
+        <Button icon={RefreshCw} variant={fin.stale ? "accent" : undefined} disabled={busy || !hasClips} onClick={onRender}
+                tip="Sukurti iš naujo su dabartiniais nustatymais">{fin.stale ? "Atnaujinti video" : "Kurti iš naujo"}</Button>
         <Button icon={ImageIcon} variant={coverOpen ? "accent" : undefined} onClick={() => setCoverOpen(!coverOpen)} aria-expanded={coverOpen}>Viršelis</Button>
       </div>
       {coverOpen && <CoverPicker id={id} final={fin} setError={setError} setToast={setToast} onSaved={p => setProj(p)} />}

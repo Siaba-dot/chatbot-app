@@ -38,7 +38,8 @@ import engine  # noqa: E402
 import logos  # noqa: E402
 import reels_studio  # noqa: E402
 import video_editor  # noqa: E402
-from api import analysis_routes, cover_routes, director_fx, split_routes, vidiq_routes, voice_routes  # noqa: E402
+from api import analysis_routes, cover_routes, director_fx, project_store, split_routes, vidiq_routes, voice_routes  # noqa: E402
+import contextlib  # noqa: E402
 
 DATA = accounts.DATA_DIR
 PROJECTS = os.path.join(DATA, "projects")
@@ -50,7 +51,6 @@ app = FastAPI(title="Reels montavimo studija API", version="1.0", docs_url="/api
               openapi_url="/api/openapi.json", redoc_url=None)
 _jobs = {}
 _jobs_lock = threading.Lock()
-_proj_lock = threading.Lock()  # projekto failo keitimai (nustatymai ir titrai vienu metu neturi vienas kito perrašyti)
 _pool = ThreadPoolExecutor(max_workers=int(os.environ.get("REELS_API_WORKERS", "2")))
 
 
@@ -689,26 +689,25 @@ def add_broll(pid: str, body: BrollBody, user=Depends(current_user)):
     if not provider:
         raise HTTPException(400, "Video intarpų raktas neįrašytas.")
     path, brief = stock_download(user, pid, provider, body.pexels_id, proj["settings"]["format"])
-    proj = _load(user, pid)
-    name = STOCK[provider]
-    if body.as_clip:  # kaip įprastas įrašas (pvz. video be filmavimo: kadrai + AI įgarsinimas)
-        clip_path = os.path.join(_pdir(user, pid), "clips", f"{provider[:2]}{body.pexels_id}_{uuid.uuid4().hex[:4]}.mp4")
-        os.makedirs(os.path.dirname(clip_path), exist_ok=True)
-        shutil.copy(path, clip_path)
-        clip = engine.add_clip(clip_path, f"{name} · {brief['user'] or body.pexels_id}")
-        clip["id"] = uuid.uuid4().hex[:10]
-        clip["audio"] = "none" if clip["audio"] != "speech" else clip["audio"]
-        proj["clips"].append(clip)
-        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    else:
-        proj.setdefault("broll", []).append({
-            "id": uuid.uuid4().hex[:8], "provider": provider, "pexels_id": body.pexels_id,
-            "t": round(max(0.0, body.t), 2), "d": round(max(1.0, min(6.0, body.d)), 2), "query": body.query[:60],
-            "mode": body.mode if body.mode in engine.BROLL_MODES else "card",
-            "pos": body.pos if body.pos in ("auto", "tl", "tr") else "auto",
-            "image": brief["image"], "user": brief["user"], "url": brief["url"], "path": path})
-        proj["broll"].sort(key=lambda b: b["t"])
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        name = STOCK[provider]
+        if body.as_clip:  # kaip įprastas įrašas (pvz. video be filmavimo: kadrai + AI įgarsinimas)
+            clip_path = os.path.join(_pdir(user, pid), "clips", f"{provider[:2]}{body.pexels_id}_{uuid.uuid4().hex[:4]}.mp4")
+            os.makedirs(os.path.dirname(clip_path), exist_ok=True)
+            shutil.copy(path, clip_path)
+            clip = engine.add_clip(clip_path, f"{name} · {brief['user'] or body.pexels_id}")
+            clip["id"] = uuid.uuid4().hex[:10]
+            clip["audio"] = "none" if clip["audio"] != "speech" else clip["audio"]
+            proj["clips"].append(clip)
+            proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
+        else:
+            proj.setdefault("broll", []).append({
+                "id": uuid.uuid4().hex[:8], "provider": provider, "pexels_id": body.pexels_id,
+                "t": round(max(0.0, body.t), 2), "d": round(max(1.0, min(6.0, body.d)), 2), "query": body.query[:60],
+                "mode": body.mode if body.mode in engine.BROLL_MODES else "card",
+                "pos": body.pos if body.pos in ("auto", "tl", "tr") else "auto",
+                "image": brief["image"], "user": brief["user"], "url": brief["url"], "path": path})
+            proj["broll"].sort(key=lambda b: b["t"])
     return _public(proj)
 
 
@@ -721,27 +720,25 @@ class BrollEdit(BaseModel):
 
 @app.put("/api/projects/{pid}/broll/{bid}")
 def edit_broll(pid: str, bid: str, body: BrollEdit, user=Depends(current_user)):
-    proj = _load(user, pid)
-    for b in proj.get("broll", []):
-        if b["id"] == bid:
-            if body.t is not None:
-                b["t"] = round(max(0.0, body.t), 2)
-            if body.d is not None:
-                b["d"] = round(max(1.0, min(6.0, body.d)), 2)
-            if body.mode in engine.BROLL_MODES:
-                b["mode"] = body.mode
-            if body.pos in ("auto", "tl", "tr"):
-                b["pos"] = body.pos
-    proj["broll"].sort(key=lambda b: b["t"])
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        for b in proj.get("broll", []):
+            if b["id"] == bid:
+                if body.t is not None:
+                    b["t"] = round(max(0.0, body.t), 2)
+                if body.d is not None:
+                    b["d"] = round(max(1.0, min(6.0, body.d)), 2)
+                if body.mode in engine.BROLL_MODES:
+                    b["mode"] = body.mode
+                if body.pos in ("auto", "tl", "tr"):
+                    b["pos"] = body.pos
+        proj["broll"].sort(key=lambda b: b["t"])
     return _public(proj)
 
 
 @app.delete("/api/projects/{pid}/broll/{bid}")
 def delete_broll(pid: str, bid: str, user=Depends(current_user)):
-    proj = _load(user, pid)
-    proj["broll"] = [b for b in proj.get("broll", []) if b["id"] != bid]
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        proj["broll"] = [b for b in proj.get("broll", []) if b["id"] != bid]
     return _public(proj)
 
 
@@ -834,39 +831,38 @@ def _run_veo(jid, user, pid, body):
         reels_studio.grab_frame(path, thumb, at=1.0)
         accounts.add_usage(user["username"], "ai_clips", 1)
         _library_add(user, path, body.prompt, fmt)  # 📚 kad būtų galima naudoti ir kituose Reels'uose
-        proj = _load(user, pid)
-        old = next((c for c in proj["clips"] if c["id"] == body.replace), None) if body.replace else None
-        if old is not None:  # scenos vaizdas -> AI kadras (ta pati vieta, tas pats ilgis kiek įmanoma)
-            want = (old["trim"][1] - old["trim"][0]) if old.get("trim") else old["duration"]
-            cpath = os.path.join(_pdir(user, pid), "clips", old["id"] + "_ai.mp4")
-            os.makedirs(os.path.dirname(cpath), exist_ok=True)
-            if engine._ffmpeg(["-i", path, "-an", "-c:v", "copy", cpath]).returncode != 0:  # be AI garso
-                shutil.copy(path, cpath)
-            clip = engine.add_clip(cpath, "✨ AI · " + body.prompt[:40])
-            clip.update(id=old["id"], scene=old.get("scene"), visual=old.get("visual"), query=old.get("query"),
-                        ai_scene=True)
-            if want < clip["duration"] - 0.05:
-                clip["trim"] = [0.0, round(want, 3)]
-            if old.get("sound"):
-                clip["sound"] = old["sound"]
-            if old.get("auto") and old["path"].startswith(_pdir(user, pid)) and os.path.exists(old["path"]):
-                os.unlink(old["path"])
-            proj["clips"] = [clip if c["id"] == old["id"] else c for c in proj["clips"]]
-            proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-        elif body.as_clip:
-            clip = engine.add_clip(path, "AI kadras · " + body.prompt[:40])
-            clip["id"] = uuid.uuid4().hex[:10]
-            proj["clips"].append(clip)
-            proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-        else:
-            proj.setdefault("broll", []).append({
-                "id": vid, "provider": "veo", "pexels_id": 0, "t": round(max(0.0, body.t), 2),
-                "d": round(max(1.0, min(8.0, body.d)), 2), "query": "AI: " + body.prompt[:50],
-                "mode": body.mode if body.mode in engine.BROLL_MODES else "card",
-                "pos": body.pos if body.pos in ("auto", "tl", "tr") else "auto",
-                "image": f"/api/projects/{pid}/broll/{vid}/thumb", "user": "Google Veo", "url": "", "path": path})
-            proj["broll"].sort(key=lambda b: b["t"])
-        _save(user, proj)
+        with _update(user, pid) as proj:
+            old = next((c for c in proj["clips"] if c["id"] == body.replace), None) if body.replace else None
+            if old is not None:  # scenos vaizdas -> AI kadras (ta pati vieta, tas pats ilgis kiek įmanoma)
+                want = (old["trim"][1] - old["trim"][0]) if old.get("trim") else old["duration"]
+                cpath = os.path.join(_pdir(user, pid), "clips", old["id"] + "_ai.mp4")
+                os.makedirs(os.path.dirname(cpath), exist_ok=True)
+                if engine._ffmpeg(["-i", path, "-an", "-c:v", "copy", cpath]).returncode != 0:  # be AI garso
+                    shutil.copy(path, cpath)
+                clip = engine.add_clip(cpath, "✨ AI · " + body.prompt[:40])
+                clip.update(id=old["id"], scene=old.get("scene"), visual=old.get("visual"), query=old.get("query"),
+                            ai_scene=True)
+                if want < clip["duration"] - 0.05:
+                    clip["trim"] = [0.0, round(want, 3)]
+                if old.get("sound"):
+                    clip["sound"] = old["sound"]
+                if old.get("auto") and old["path"].startswith(_pdir(user, pid)) and os.path.exists(old["path"]):
+                    os.unlink(old["path"])
+                proj["clips"] = [clip if c["id"] == old["id"] else c for c in proj["clips"]]
+                proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
+            elif body.as_clip:
+                clip = engine.add_clip(path, "AI kadras · " + body.prompt[:40])
+                clip["id"] = uuid.uuid4().hex[:10]
+                proj["clips"].append(clip)
+                proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
+            else:
+                proj.setdefault("broll", []).append({
+                    "id": vid, "provider": "veo", "pexels_id": 0, "t": round(max(0.0, body.t), 2),
+                    "d": round(max(1.0, min(8.0, body.d)), 2), "query": "AI: " + body.prompt[:50],
+                    "mode": body.mode if body.mode in engine.BROLL_MODES else "card",
+                    "pos": body.pos if body.pos in ("auto", "tl", "tr") else "auto",
+                    "image": f"/api/projects/{pid}/broll/{vid}/thumb", "user": "Google Veo", "url": "", "path": path})
+                proj["broll"].sort(key=lambda b: b["t"])
         _job_update(jid, status="done", progress=1.0, message="AI kadras paruoštas ✅")
     except (Exception, JobCancelled) as e:
         if jid in _cancelled or isinstance(e, JobCancelled):
@@ -989,29 +985,28 @@ def use_library(pid: str, body: LibUse, user=Depends(current_user)):
     """Kadras iš bibliotekos – į projektą (kopija), be jokio naujo mokesčio."""
     src = _lib_file(user, body.lid)
     meta = next((it for it in _lib_load(user) if it["id"] == body.lid), {})
-    proj = _load(user, pid)
-    d = os.path.join(_pdir(user, pid), "broll")
-    os.makedirs(d, exist_ok=True)
-    vid = uuid.uuid4().hex[:8]
-    path = os.path.join(d, f"veo_{vid}.mp4")
-    shutil.copy(src, path)
-    if os.path.exists(src + ".thumb.jpg"):
-        shutil.copy(src + ".thumb.jpg", path + ".thumb.jpg")
-    if body.as_clip:
-        clip = engine.add_clip(path, "AI kadras · " + meta.get("prompt", "")[:40])
-        clip["id"] = uuid.uuid4().hex[:10]
-        proj["clips"].append(clip)
-        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    else:
-        proj.setdefault("broll", []).append({
-            "id": vid, "provider": "veo", "pexels_id": 0, "t": round(max(0.0, body.t), 2),
-            "d": round(max(1.0, min(8.0, body.d)), 2), "query": "AI: " + meta.get("prompt", "")[:50],
-            "mode": body.mode if body.mode in engine.BROLL_MODES else "card",
-            "pos": body.pos if body.pos in ("auto", "tl", "tr") else "auto",
-            "image": f"/api/projects/{pid}/broll/{vid}/thumb", "user": "Mano AI kadras", "url": "", "path": path,
-            "from_library": True})
-        proj["broll"].sort(key=lambda b: b["t"])
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        d = os.path.join(_pdir(user, pid), "broll")
+        os.makedirs(d, exist_ok=True)
+        vid = uuid.uuid4().hex[:8]
+        path = os.path.join(d, f"veo_{vid}.mp4")
+        shutil.copy(src, path)
+        if os.path.exists(src + ".thumb.jpg"):
+            shutil.copy(src + ".thumb.jpg", path + ".thumb.jpg")
+        if body.as_clip:
+            clip = engine.add_clip(path, "AI kadras · " + meta.get("prompt", "")[:40])
+            clip["id"] = uuid.uuid4().hex[:10]
+            proj["clips"].append(clip)
+            proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
+        else:
+            proj.setdefault("broll", []).append({
+                "id": vid, "provider": "veo", "pexels_id": 0, "t": round(max(0.0, body.t), 2),
+                "d": round(max(1.0, min(8.0, body.d)), 2), "query": "AI: " + meta.get("prompt", "")[:50],
+                "mode": body.mode if body.mode in engine.BROLL_MODES else "card",
+                "pos": body.pos if body.pos in ("auto", "tl", "tr") else "auto",
+                "image": f"/api/projects/{pid}/broll/{vid}/thumb", "user": "Mano AI kadras", "url": "", "path": path,
+                "from_library": True})
+            proj["broll"].sort(key=lambda b: b["t"])
     return _public(proj)
 
 
@@ -1418,9 +1413,14 @@ def _run_auto_video(jid, user, pid, body):
             music = scripts.SECTORS.get(body.sector, scripts.SECTORS["kita"])[4]
             settings["music"] = music if music in reels_studio.music_library() else None
         settings["subtitles"] = True
-        proj["settings"] = engine.settings_with_defaults(settings)
-        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-        _save(user, proj)
+        changed = {k: v for k, v in settings.items() if v != proj["settings"].get(k)}  # ką pakeitė šis darbas
+        new_clips = [c for c in proj["clips"] if c.get("auto")]
+        auto_src = proj["auto_src"]
+        with _update(user, pid) as proj:  # vaizdų paieška truko – pridedam prie naujausios būsenos
+            proj["clips"] = [c for c in proj["clips"] if not c.get("auto")] + new_clips
+            proj["auto_src"] = auto_src
+            proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], **changed))
+            proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
         _job_update(jid, status="done", progress=1.0, message=f"Sudėta {added} vaizdų ✅", result={"clips": added})
     except Exception as e:
         _job_update(jid, status="error", message=str(e)[:300])
@@ -1504,10 +1504,21 @@ def _save(user, proj):
     d = _pdir(user, proj["id"])
     os.makedirs(d, exist_ok=True)
     proj["updated"] = time.time()
-    tmp = os.path.join(d, "project.json.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(proj, f, ensure_ascii=False)
-    os.replace(tmp, os.path.join(d, "project.json"))
+    with project_store.locked(d):
+        tmp = os.path.join(d, "project.json.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(proj, f, ensure_ascii=False)
+        os.replace(tmp, os.path.join(d, "project.json"))
+
+
+@contextlib.contextmanager
+def _update(user, pid):
+    """Projekto keitimas be lenktynių: užrakinti, nuskaityti naujausią būseną, pakeisti ir įrašyti.
+    Klaida bloko viduje – niekas neįrašoma. Lėtus darbus (ffmpeg, AI) atlikti PRIEŠ šį bloką."""
+    with project_store.locked(_pdir(user, pid)):
+        proj = _load(user, pid)
+        yield proj
+        _save(user, proj)
 
 
 def _prep_path(user, pid):
@@ -1551,6 +1562,9 @@ def _public(proj):
     p.pop("plan_cache", None)  # vidinis kūrimo planas (kad galutinis video sutaptų su peržiūra)
     p.pop("analyses", None)    # 🔍 analizės – atskiru adresu (didelės)
     p["has_original"] = bool(p.pop("original", None))  # 🪄 yra pradinė versija (prieš automatinį montažą)
+    sig = _edit_sig(proj)
+    p["outputs"] = {k: dict(v, stale=bool(v.get("edit_sig")) and v["edit_sig"] != sig) if isinstance(v, dict) else v
+                    for k, v in (proj.get("outputs") or {}).items()}  # projektas pakeistas po video sukūrimo
     return p
 
 
@@ -1594,6 +1608,22 @@ def delete_project(pid: str, user=Depends(current_user)):
     return {"ok": True}
 
 
+# nustatymai, kuriuos pakeitus medžiagą (montažą, titrus) reikia paruošti iš naujo
+PREP_KEYS, TEXT_KEYS = ("format", "fit", "transition", "remove_silence"), ("subtitles", "subtitle_language", "subtitle_text")
+PREP_FIELDS = ("prepared", "words", "lines", "line_texts", "keep_texts", "clip_spans", "prep_vo", "prep_ai")
+
+
+def _prep_inputs(proj):
+    """Kas lemia paruoštą medžiagą: klipai ir paruošimo nustatymai."""
+    return proj["clips"], [proj["settings"].get(k) for k in PREP_KEYS + TEXT_KEYS]
+
+
+def _edit_sig(proj):
+    """Montažo versija: viskas, kas keičia galutinį video (ne pavadinimas, ne viršelis)."""
+    return hashlib.sha1(json.dumps([proj["settings"], proj["clips"], proj.get("line_texts"), proj.get("broll", [])],
+                                   sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
 class SettingsBody(BaseModel):
     settings: dict
     title: str | None = None
@@ -1601,24 +1631,21 @@ class SettingsBody(BaseModel):
 
 @app.put("/api/projects/{pid}/settings")
 def update_settings(pid: str, body: SettingsBody, user=Depends(current_user)):
-    with _proj_lock:
-        proj = _load(user, pid)
+    with _update(user, pid) as proj:
         old = proj["settings"]
         proj["settings"] = engine.settings_with_defaults(dict(old, **body.settings))
-        prep_keys, text_keys = ("format", "fit", "transition", "remove_silence"), ("subtitles", "subtitle_language", "subtitle_text")
-        changed = {k for k in prep_keys + text_keys if proj["settings"].get(k) != old.get(k)}
+        changed = {k for k in PREP_KEYS + TEXT_KEYS if proj["settings"].get(k) != old.get(k)}
         if changed:  # medžiagą reikės paruošti iš naujo; pataisyti titrai išlieka, jei nesikeitė kalba ar tekstas
-            proj["keep_texts"] = None if changed & set(text_keys) else proj.get("line_texts") or proj.get("keep_texts")
+            proj["keep_texts"] = None if changed & set(TEXT_KEYS) else proj.get("line_texts") or proj.get("keep_texts")
             proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
         if body.title is not None:
             proj["title"] = body.title.strip()[:80] or proj["title"]
-        _save(user, proj)
     return _public(proj)
 
 
 @app.post("/api/projects/{pid}/clips")
 def upload_clip(pid: str, file: UploadFile = File(...), recorded: bool = Form(False), user=Depends(current_user)):
-    proj = _load(user, pid)
+    _load(user, pid)  # projektas yra ir priklauso naudotojui; jo būsena nuskaitoma tik pabaigoje (užrakinus)
     d = os.path.join(_pdir(user, pid), "clips")
     os.makedirs(d, exist_ok=True)
     cid = uuid.uuid4().hex[:10]
@@ -1640,23 +1667,22 @@ def upload_clip(pid: str, file: UploadFile = File(...), recorded: bool = Form(Fa
             os.unlink(path)
         raise HTTPException(400, str(e))
     clip["id"] = cid
-    proj["clips"].append(clip)
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
+    with _update(user, pid) as proj:  # klipas apdorotas – pridedam prie naujausios projekto būsenos
+        proj["clips"].append(clip)
+        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     return _public(proj)
 
 
 @app.delete("/api/projects/{pid}/clips/{cid}")
 def delete_clip(pid: str, cid: str, user=Depends(current_user)):
-    proj = _load(user, pid)
-    for c in [c for c in proj["clips"] if c["id"] == cid]:
-        for f in {c["path"], c.get("orig_path") or c["path"]}:  # ir originalas (jei fonas keistas)
-            shared = any(f in (o["path"], o.get("orig_path")) for o in proj["clips"] if o["id"] != cid)  # padalintas
-            if not shared and f.startswith(_pdir(user, pid)) and os.path.exists(f):
-                os.unlink(f)
-    proj["clips"] = [c for c in proj["clips"] if c["id"] != cid]
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        for c in [c for c in proj["clips"] if c["id"] == cid]:
+            for f in {c["path"], c.get("orig_path") or c["path"]}:  # ir originalas (jei fonas keistas)
+                shared = any(f in (o["path"], o.get("orig_path")) for o in proj["clips"] if o["id"] != cid)  # padalintas
+                if not shared and f.startswith(_pdir(user, pid)) and os.path.exists(f):
+                    os.unlink(f)
+        proj["clips"] = [c for c in proj["clips"] if c["id"] != cid]
+        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     return _public(proj)
 
 
@@ -1677,14 +1703,13 @@ class TrimBody(BaseModel):
 
 @app.put("/api/projects/{pid}/clips/{cid}/trim")
 def trim_clip(pid: str, cid: str, body: TrimBody, user=Depends(current_user)):
-    proj = _load(user, pid)
-    c = _clip(proj, cid)
-    a, b = max(0.0, body.start), min(c["duration"], body.end)
-    if b - a < 0.3:
-        raise HTTPException(400, "Palikite bent 0,3 s")
-    c["trim"] = None if a <= 0.01 and b >= c["duration"] - 0.01 else [round(a, 3), round(b, 3)]
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        c = _clip(proj, cid)
+        a, b = max(0.0, body.start), min(c["duration"], body.end)
+        if b - a < 0.3:
+            raise HTTPException(400, "Palikite bent 0,3 s")
+        c["trim"] = None if a <= 0.01 and b >= c["duration"] - 0.01 else [round(a, 3), round(b, 3)]
+        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     return _public(proj)
 
 
@@ -1700,54 +1725,53 @@ class SoundBody(BaseModel):
 @app.put("/api/projects/{pid}/clips/{cid}/sound")
 def clip_sound(pid: str, cid: str, body: SoundBody, user=Depends(current_user)):
     """🎵 Kadrui skirta muzika arba įgarsinimas (skamba tik per tą kadrą)."""
-    proj = _load(user, pid)
-    c = next((c for c in proj["clips"] if c["id"] == cid), None)
-    if not c:
-        raise HTTPException(404, "Įrašas nerastas")
-    vol, orig = max(0, min(200, int(body.volume))), max(0, min(200, int(body.orig)))
-    if body.kind == "none":
-        c.pop("sound", None)
-    elif body.kind == "music":
-        if body.track not in reels_studio.music_library():
-            raise HTTPException(400, "Tokios muzikos nėra")
-        c["sound"] = {"kind": "music", "track": body.track, "volume": vol, "orig": orig}
-    elif body.kind == "file":  # įkeltas garsas – keičiami tik garsumai
-        cur = c.get("sound") or {}
-        if cur.get("kind") != "file":
-            raise HTTPException(400, "Pirmiausia įkelkite garso failą.")
-        cur.update(volume=vol, orig=orig)
-        c["sound"] = cur
-    elif body.kind == "voice":
-        text = (body.text or "").strip()[:1500]
-        voice = _voice_for(body.voice)
-        if not text:
-            raise HTTPException(400, "Įrašykite, ką balsas turi pasakyti.")
-        if user["plan"] not in AI_PLANS:
-            raise HTTPException(400, "AI įgarsinimas – Premium plane.")
-        if voice not in engine.VOICES and voice not in engine.GEMINI_VOICES:
-            raise HTTPException(400, "Nežinomas balsas")
-        client = openai_client(user)
-        google = voice.startswith("g:")
-        if (google and not stock_key("gemini")) or (not google and client is None):
-            raise HTTPException(400, "Šiam balsui nėra rakto.")
-        lang = proj["settings"].get("subtitle_language", "lt")
-        key = hashlib.sha1((engine.TTS_VERSION + "|" + text + "|" + voice + "|" + lang).encode()).hexdigest()[:12]
-        path = os.path.join(_pdir(user, pid), f"vo_{key}.mp3")
-        if not os.path.exists(path):
-            try:
-                _voice_quota(user, text)
-                engine.tts(client, text, voice, path, lang, gemini_key=stock_key("gemini"))
-                accounts.add_usage(user["username"], "voice_chars", len(text))
-            except (RuntimeError, PermissionError) as e:
-                raise HTTPException(400, str(e))
-        c["sound"] = {"kind": "voice", "text": text, "voice": voice, "path": path, "file": f"vo_{key}.mp3",
-                      "length": round(video_editor.media_duration(path), 1), "volume": vol, "orig": orig}
-    else:
-        raise HTTPException(400, "Netinkamas garso tipas")
-    if proj.get("line_texts"):  # pataisyti titrai – atstatomi po naujo paruošimo, jei sakinių skaičius nepasikeis
-        proj["keep_texts"] = proj["line_texts"]
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        c = next((c for c in proj["clips"] if c["id"] == cid), None)
+        if not c:
+            raise HTTPException(404, "Įrašas nerastas")
+        vol, orig = max(0, min(200, int(body.volume))), max(0, min(200, int(body.orig)))
+        if body.kind == "none":
+            c.pop("sound", None)
+        elif body.kind == "music":
+            if body.track not in reels_studio.music_library():
+                raise HTTPException(400, "Tokios muzikos nėra")
+            c["sound"] = {"kind": "music", "track": body.track, "volume": vol, "orig": orig}
+        elif body.kind == "file":  # įkeltas garsas – keičiami tik garsumai
+            cur = c.get("sound") or {}
+            if cur.get("kind") != "file":
+                raise HTTPException(400, "Pirmiausia įkelkite garso failą.")
+            cur.update(volume=vol, orig=orig)
+            c["sound"] = cur
+        elif body.kind == "voice":
+            text = (body.text or "").strip()[:1500]
+            voice = _voice_for(body.voice)
+            if not text:
+                raise HTTPException(400, "Įrašykite, ką balsas turi pasakyti.")
+            if user["plan"] not in AI_PLANS:
+                raise HTTPException(400, "AI įgarsinimas – Premium plane.")
+            if voice not in engine.VOICES and voice not in engine.GEMINI_VOICES:
+                raise HTTPException(400, "Nežinomas balsas")
+            client = openai_client(user)
+            google = voice.startswith("g:")
+            if (google and not stock_key("gemini")) or (not google and client is None):
+                raise HTTPException(400, "Šiam balsui nėra rakto.")
+            lang = proj["settings"].get("subtitle_language", "lt")
+            key = hashlib.sha1((engine.TTS_VERSION + "|" + text + "|" + voice + "|" + lang).encode()).hexdigest()[:12]
+            path = os.path.join(_pdir(user, pid), f"vo_{key}.mp3")
+            if not os.path.exists(path):
+                try:
+                    _voice_quota(user, text)
+                    engine.tts(client, text, voice, path, lang, gemini_key=stock_key("gemini"))
+                    accounts.add_usage(user["username"], "voice_chars", len(text))
+                except (RuntimeError, PermissionError) as e:
+                    raise HTTPException(400, str(e))
+            c["sound"] = {"kind": "voice", "text": text, "voice": voice, "path": path, "file": f"vo_{key}.mp3",
+                          "length": round(video_editor.media_duration(path), 1), "volume": vol, "orig": orig}
+        else:
+            raise HTTPException(400, "Netinkamas garso tipas")
+        if proj.get("line_texts"):  # pataisyti titrai – atstatomi po naujo paruošimo, jei sakinių skaičius nepasikeis
+            proj["keep_texts"] = proj["line_texts"]
+        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     return _public(proj)
 
 
@@ -1755,43 +1779,42 @@ def clip_sound(pid: str, cid: str, body: SoundBody, user=Depends(current_user)):
 def clip_sound_upload(pid: str, cid: str, file: UploadFile = File(...), voice: bool = Form(False),
                       user=Depends(current_user)):
     """⬆ Sava muzika ar balso įrašas kadrui (MP3, M4A, WAV, MP4…) – garsas ištraukiamas ir sutvarkomas."""
-    proj = _load(user, pid)
-    c = next((c for c in proj["clips"] if c["id"] == cid), None)
-    if not c:
-        raise HTTPException(404, "Įrašas nerastas")
-    d = _pdir(user, pid)
-    tmp = os.path.join(d, "upload_" + uuid.uuid4().hex[:8])
-    size = 0
-    with open(tmp, "wb") as f:
-        while chunk := file.file.read(1 << 20):
-            size += len(chunk)
-            if size > 200 * 1024 * 1024:
-                f.close()
+    with _update(user, pid) as proj:
+        c = next((c for c in proj["clips"] if c["id"] == cid), None)
+        if not c:
+            raise HTTPException(404, "Įrašas nerastas")
+        d = _pdir(user, pid)
+        tmp = os.path.join(d, "upload_" + uuid.uuid4().hex[:8])
+        size = 0
+        with open(tmp, "wb") as f:
+            while chunk := file.file.read(1 << 20):
+                size += len(chunk)
+                if size > 200 * 1024 * 1024:
+                    f.close()
+                    os.unlink(tmp)
+                    raise HTTPException(413, "Failas per didelis (iki 200 MB)")
+                f.write(chunk)
+        try:
+            h = hashlib.sha1(open(tmp, "rb").read(1 << 22) + str(size).encode()).hexdigest()[:12]
+            name = f"aud_{h}.mp3"
+            out = os.path.join(d, name)
+            if not os.path.exists(out):
+                r = engine._ffmpeg(["-i", tmp, "-vn", "-ac", "2", "-ar", "48000", "-c:a", "libmp3lame", "-b:a", "192k", out])
+                if r.returncode != 0 or not os.path.exists(out):
+                    raise HTTPException(400, "Garso nepavyko perskaityti – įkelkite MP3, M4A, WAV arba MP4 failą su garsu.")
+        finally:
+            if os.path.exists(tmp):
                 os.unlink(tmp)
-                raise HTTPException(413, "Failas per didelis (iki 200 MB)")
-            f.write(chunk)
-    try:
-        h = hashlib.sha1(open(tmp, "rb").read(1 << 22) + str(size).encode()).hexdigest()[:12]
-        name = f"aud_{h}.mp3"
-        out = os.path.join(d, name)
-        if not os.path.exists(out):
-            r = engine._ffmpeg(["-i", tmp, "-vn", "-ac", "2", "-ar", "48000", "-c:a", "libmp3lame", "-b:a", "192k", out])
-            if r.returncode != 0 or not os.path.exists(out):
-                raise HTTPException(400, "Garso nepavyko perskaityti – įkelkite MP3, M4A, WAV arba MP4 failą su garsu.")
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-    length = video_editor.media_duration(out)
-    if length < 0.3:
-        raise HTTPException(400, "Faile nėra garso.")
-    old = c.get("sound") or {}
-    c["sound"] = {"kind": "file", "voice": bool(voice), "path": out, "file": name,
-                  "name": os.path.splitext(file.filename or "garsas")[0][:60], "length": round(length, 1),
-                  "volume": 100, "orig": int(old.get("orig", 0 if voice else (100 if c.get("audio") == "speech" else 30)))}
-    if proj.get("line_texts"):
-        proj["keep_texts"] = proj["line_texts"]
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
+        length = video_editor.media_duration(out)
+        if length < 0.3:
+            raise HTTPException(400, "Faile nėra garso.")
+        old = c.get("sound") or {}
+        c["sound"] = {"kind": "file", "voice": bool(voice), "path": out, "file": name,
+                      "name": os.path.splitext(file.filename or "garsas")[0][:60], "length": round(length, 1),
+                      "volume": 100, "orig": int(old.get("orig", 0 if voice else (100 if c.get("audio") == "speech" else 30)))}
+        if proj.get("line_texts"):
+            proj["keep_texts"] = proj["line_texts"]
+        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     return _public(proj)
 
 
@@ -1802,17 +1825,16 @@ class SplitBody(BaseModel):
 @app.post("/api/projects/{pid}/clips/{cid}/split")
 def split_clip(pid: str, cid: str, body: SplitBody, user=Depends(current_user)):
     """Padalinti įrašą į dvi dalis (tas pats failas, skirtingi apkarpymai) – dalis galima perdėlioti ar ištrinti."""
-    proj = _load(user, pid)
-    c = _clip(proj, cid)
-    a, b = c.get("trim") or (0.0, c["duration"])
-    if not (a + 0.3 <= body.at <= b - 0.3):
-        raise HTTPException(400, "Padalinkite ne arčiau nei 0,3 s nuo krašto")
-    second = dict(c, id=uuid.uuid4().hex[:10], trim=[round(body.at, 3), round(b, 3)])
-    c["trim"] = [round(a, 3), round(body.at, 3)]
-    i = proj["clips"].index(c)
-    proj["clips"].insert(i + 1, second)
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        c = _clip(proj, cid)
+        a, b = c.get("trim") or (0.0, c["duration"])
+        if not (a + 0.3 <= body.at <= b - 0.3):
+            raise HTTPException(400, "Padalinkite ne arčiau nei 0,3 s nuo krašto")
+        second = dict(c, id=uuid.uuid4().hex[:10], trim=[round(body.at, 3), round(b, 3)])
+        c["trim"] = [round(a, 3), round(body.at, 3)]
+        i = proj["clips"].index(c)
+        proj["clips"].insert(i + 1, second)
+        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     return _public(proj)
 
 
@@ -1825,10 +1847,8 @@ def _run_analyze(jid, user, pid, path, topic, name, niche=""):
     try:
         client = openai_client(user)
         item = dict(analyzer.analyze(client, path, topic, progress=lambda x, m: _job_update(jid, progress=x, message=m), niche=niche), id=uuid.uuid4().hex[:10], name=name, topic=topic, niche=niche, created=time.time())
-        with _jobs_lock:
-            proj = _load(user, pid)
+        with _update(user, pid) as proj:
             proj["analyses"] = ([item] + proj.get("analyses", []))[:10]
-            _save(user, proj)
         accounts.add_usage(user["username"], "analyses", 1)
         _job_update(jid, status="done", progress=1.0, message="Analizė paruošta", result=item)
     except JobCancelled:
@@ -1930,9 +1950,8 @@ def list_analyses(pid: str, user=Depends(current_user)):
 
 @app.delete("/api/projects/{pid}/analyses/{aid}")
 def delete_analysis(pid: str, aid: str, user=Depends(current_user)):
-    proj = _load(user, pid)
-    proj["analyses"] = [a for a in proj.get("analyses", []) if a.get("id") != aid]
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        proj["analyses"] = [a for a in proj.get("analyses", []) if a.get("id") != aid]
     return {"analyses": proj["analyses"]}
 
 
@@ -1949,8 +1968,7 @@ def _run_background(jid, user, pid, cid, bg, own):
         out = os.path.join(_pdir(user, pid), "clips", f"{cid}_bg_{uuid.uuid4().hex[:6]}.mp4")
         _job_update(jid, message="Keičiamas fonas…", progress=0.02)
         bgswap.replace(src, out, bg, own, progress=lambda x: _job_update(jid, progress=round(x, 3)))
-        with _jobs_lock:  # projektas galėjo pasikeisti, kol dirbome – įrašomas tik šio klipo laukas
-            proj = _load(user, pid)
+        with _update(user, pid) as proj:  # projektas galėjo pasikeisti, kol dirbome – keičiamas tik šis klipas
             c = next((c for c in proj["clips"] if c["id"] == cid), None)
             if not c:
                 raise ValueError("Įrašas jau pašalintas")
@@ -1958,7 +1976,6 @@ def _run_background(jid, user, pid, cid, bg, own):
             c.setdefault("orig_path", c["path"])
             c["path"], c["background"] = out, bg
             proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-            _save(user, proj)
         if old and old != out and not any(o["path"] == old for o in proj["clips"]) and os.path.exists(old):
             os.unlink(old)  # ankstesnis pakeistas fonas nebereikalingas
         out = None
@@ -2020,16 +2037,15 @@ def clip_background(pid: str, cid: str, bg: str = Form(...), file: UploadFile | 
 @app.delete("/api/projects/{pid}/clips/{cid}/background")
 def clip_background_revert(pid: str, cid: str, user=Depends(current_user)):
     """↩ Grąžinti originalų foną."""
-    proj = _load(user, pid)
-    c = _clip(proj, cid)
-    if not c.get("orig_path"):
-        raise HTTPException(400, "Šio įrašo fonas nekeistas")
-    old, c["path"] = c["path"], c.pop("orig_path")
-    c.pop("background", None)
-    if not any(o["path"] == old for o in proj["clips"]) and os.path.exists(old):
-        os.unlink(old)
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        c = _clip(proj, cid)
+        if not c.get("orig_path"):
+            raise HTTPException(400, "Šio įrašo fonas nekeistas")
+        old, c["path"] = c["path"], c.pop("orig_path")
+        c.pop("background", None)
+        if not any(o["path"] == old for o in proj["clips"]) and os.path.exists(old):
+            os.unlink(old)
+        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     return _public(proj)
 
 
@@ -2085,12 +2101,11 @@ class ClipOrder(BaseModel):
 
 @app.put("/api/projects/{pid}/clips/order")
 def reorder_clips(pid: str, body: ClipOrder, user=Depends(current_user)):
-    proj = _load(user, pid)
-    by_id = {c["id"]: c for c in proj["clips"]}
-    proj["clips"] = [by_id[i] for i in body.order if i in by_id] + [c for c in proj["clips"]
-                                                                     if c["id"] not in body.order]
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        by_id = {c["id"]: c for c in proj["clips"]}
+        proj["clips"] = [by_id[i] for i in body.order if i in by_id] + [c for c in proj["clips"]
+                                                                         if c["id"] not in body.order]
+        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     return _public(proj)
 
 
@@ -2169,7 +2184,9 @@ def _run_job(jid, user, pid, kind, quick, words):
                 accounts.add_minutes_for(user["username"], prep["analysis"]["info"]["duration"] / 60)
             _save_prep(user, proj, prep)
             proj["prep_ai"] = client is not None
-            _save(user, proj)
+            with _update(user, pid) as cur:  # tik paruošimo laukai – tuo metu išsaugoti kiti pakeitimai lieka
+                if _prep_inputs(cur) == _prep_inputs(proj):  # medžiaga nepasikeitė, kol ruošėme
+                    cur.update({k: proj.get(k) for k in PREP_FIELDS})
         if kind == "prepare":
             _job_update(jid, status="done", progress=1.0, message="Paruošta",
                         result={"words": proj["words"], "mode": prep["analysis"].get("subtitle_mode"),
@@ -2202,11 +2219,13 @@ def _run_job(jid, user, pid, kind, quick, words):
                                       sort_keys=True, default=str).encode()).hexdigest()
         cache = proj.get("plan_cache") or {}
         plan = cache.get("plan") if cache.get("sig") == sig else None
-        fin = engine.build(prep, proj["settings"], out, d, client, words=words, quick=quick, broll=broll,
+        part = os.path.join(d, "next_" + name)  # ankstesnis video lieka atsisiunčiamas, kol naujas neparuoštas
+        fin = engine.build(prep, proj["settings"], part, d, client, words=words, quick=quick, broll=broll,
                            progress=lambda p: _job_update(jid, progress=round(base + p * share, 3)),
                            logo=logo if os.path.exists(logo) else None, plan=plan, status=say, mentions=mentions)
+        os.replace(part, out)
         plan = json.loads(json.dumps(fin.get("plan"), default=float))
-        result = {"file": name, "duration": fin.get("duration"), "width": fin.get("width"),
+        result = {"file": name, "edit_sig": _edit_sig(proj), "duration": fin.get("duration"), "width": fin.get("width"),
                   "height": fin.get("height"), "plan_reused": plan is not None and bool(cache.get("plan"))
                   and cache.get("sig") == sig}
         if not quick:
@@ -2229,10 +2248,9 @@ def _run_job(jid, user, pid, kind, quick, words):
                                "created": time.time(), "result": None}
             result["formats_job"] = fjid
             result["formats_pending"] = list(extra)
-        proj = _load(user, pid)
-        proj["outputs"][("preview" if quick else "final")] = dict(result, at=at)
-        proj["plan_cache"] = {"sig": sig, "plan": plan}
-        _save(user, proj)
+        with _update(user, pid) as cur:
+            cur["outputs"][("preview" if quick else "final")] = dict(result, at=at)
+            cur["plan_cache"] = {"sig": sig, "plan": plan}
         if not quick and extra:
             ctx = dict(prep=prep, d=d, vo_path=vo_path, client=client, words=words, broll=broll,
                        logo=logo if os.path.exists(logo) else None, plan=plan, main=main, at=at)
@@ -2263,14 +2281,12 @@ class LinesBody(BaseModel):
 @app.put("/api/projects/{pid}/lines")
 def update_lines(pid: str, body: LinesBody, user=Depends(current_user)):
     """Pataisyti titrų sakiniai (tuščias – sakinys pašalinamas)."""
-    with _proj_lock:
-        proj = _load(user, pid)
+    with _update(user, pid) as proj:
         if not proj.get("lines"):
             raise HTTPException(400, "Pirmiausia paruoškite titrus")
         orig = [t for _, _, t in proj["lines"]]
         texts = [str(t)[:300] for t in body.lines][:len(orig)] + orig[len(body.lines):]
         proj["line_texts"] = None if texts == orig else texts
-        _save(user, proj)
     return _public(proj)
 
 
@@ -2392,23 +2408,21 @@ def _run_extra_formats(jid, user, pid, extra, ctx):
                     traceback.print_exc()
                 if os.path.exists(src_f) and src_f != prep["src"]:
                     os.unlink(src_f)
-                proj = _load(user, pid)
-                fin_ = proj["outputs"].get("final") or {}
-                if fin_.get("at") != ctx["at"]:  # tuo metu sukurtas naujas video – šie formatai nebeaktualūs
-                    raise JobCancelled()
-                fin_["formats"] = [x for x in fin_.get("formats", []) if x.get("fmt") != f] + [entry]
-                fin_["formats_pending"] = [x for x in fin_.get("formats_pending", []) if x != f]
-                _save(user, proj)
+                with _update(user, pid) as cur:
+                    fin_ = cur["outputs"].get("final") or {}
+                    if fin_.get("at") != ctx["at"]:  # tuo metu sukurtas naujas video – šie formatai nebeaktualūs
+                        raise JobCancelled()
+                    fin_["formats"] = [x for x in fin_.get("formats", []) if x.get("fmt") != f] + [entry]
+                    fin_["formats_pending"] = [x for x in fin_.get("formats_pending", []) if x != f]
                 done_n += 1
             except JobCancelled:
                 raise
             except Exception:
                 traceback.print_exc()  # papildomas formatas nepavyko – pagrindinis video vis tiek paruoštas
-        proj = _load(user, pid)
-        fin_ = proj["outputs"].get("final") or {}
-        if fin_.get("at") == ctx["at"]:
-            fin_["formats_pending"] = []
-            _save(user, proj)
+        with _update(user, pid) as cur:
+            fin_ = cur["outputs"].get("final") or {}
+            if fin_.get("at") == ctx["at"]:
+                fin_["formats_pending"] = []
         _job_update(jid, status="done", progress=1.0, message=f"Paruošta: {done_n} iš {len(extra)} formatų ✅",
                     result={"done": done_n})
     except JobCancelled:
@@ -2964,9 +2978,9 @@ def _director_exec(user, pid, name, a, proposals):
         if clip.get("auto") and clip["path"].startswith(_pdir(user, pid)) and os.path.exists(clip["path"]):
             os.unlink(clip["path"])
         _stock_used_add(user, [(provider, best["id"])])
-        proj["clips"] = [new if c["id"] == clip["id"] else c for c in proj["clips"]]
-        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-        _save(user, proj)
+        with _update(user, pid) as proj:
+            proj["clips"] = [new if c["id"] == clip["id"] else c for c in proj["clips"]]
+            proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
         return f"ok, new clip {round(new['duration'], 1)} s"
     if name == "remove_scene":
         if len(proj["clips"]) <= 1:
@@ -2974,11 +2988,11 @@ def _director_exec(user, pid, name, a, proposals):
         delete_clip(pid, clip["id"], user)
         return "ok"
     if name == "move_scene":
-        order = [c["id"] for c in proj["clips"] if c["id"] != clip["id"]]
-        order.insert(max(0, min(len(order), int(a["position"]))), clip["id"])
-        proj["clips"] = [next(c for c in proj["clips"] if c["id"] == i) for i in order]
-        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-        _save(user, proj)
+        with _update(user, pid) as proj:
+            order = [c["id"] for c in proj["clips"] if c["id"] != clip["id"]]
+            order.insert(max(0, min(len(order), int(a["position"]))), clip["id"])
+            proj["clips"] = [next(c for c in proj["clips"] if c["id"] == i) for i in order]
+            proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
         return "ok"
     if name == "trim_scene":
         if clip.get("image"):
@@ -3132,13 +3146,12 @@ def director(pid: str, body: DirectorBody, user=Depends(current_user)):
                     descr.append(d_)
             messages.append({"role": "tool", "tool_call_id": c.id, "content": res})
     accounts.add_usage(user["username"], "director", 1)
-    proj = _load(user, pid)
     reply = reply or ("Atlikta." if actions else "Nieko nepakeičiau – patikslinkite, ką norite pakeisti.")
     if not actions and re.search(r"(pridėjau|pakeičiau|pakeista|pridėta|atlikta|sutrumpinau|nustačiau)", reply, re.I):
         reply += "\n\n⚠ Pakeitimų iš tikrųjų nepadariau – pabandykite parašyti konkrečiau."
-    proj["director"] = (proj.get("director", []) + [{"role": "user", "text": msg},
-                                                     {"role": "assistant", "text": reply, "done": descr}])[-40:]
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        proj["director"] = (proj.get("director", []) + [{"role": "user", "text": msg},
+                                                         {"role": "assistant", "text": reply, "done": descr}])[-40:]
     ai_job = None
     if proposals:  # AI kadrai – fone, vienas po kito
         with _jobs_lock:
@@ -3168,28 +3181,28 @@ def _run_auto(jid, user, pid, kind, quick, words):
         if not proj["clips"]:
             raise ValueError("Pirmiausia įkelkite video ar nuotraukų")
         _job_update(jid, message="Analizuoju kalbą, veiksmą ir muziką…", progress=0.02)
-        if not proj.get("original"):
-            proj["original"] = {"clips": json.loads(json.dumps(proj["clips"])),
-                                "settings": json.loads(json.dumps(proj["settings"])), "at": time.time()}
         lib = reels_studio.music_library()
         music = proj["settings"].get("music")
         cuts, beat = automontage.plan(proj["clips"], lib[music]["path"] if music in lib else None)
-        by_id = {c["id"]: c for c in proj["clips"]}
-        notes = []
-        for cut in cuts:
-            c = by_id.get(cut["id"])
-            if not c:
-                continue
-            a, b = cut["trim"]
-            c["trim"] = None if a <= 0.01 and b >= c["duration"] - 0.01 else [a, b]
-            notes.append(f"„{c.get('name', '')}“: {cut['why']} ({b - a:.1f} s)")
-        proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], **AUTO_SETTINGS))
-        if proj["settings"].get("music"):
-            notes.append("Muzika kalbant automatiškai patyla" + (f"; taktas ≈ {60 / beat:.0f} BPM" if beat else ""))
-        notes.append("Svarbiausi žodžiai paryškinami priartinimu, kito kadro garsas prasideda truputį anksčiau")
-        proj["auto_notes"] = notes
-        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-        _save(user, proj)
+        with _update(user, pid) as proj:  # analizė truko – pakeitimai taikomi naujausiai būsenai
+            if not proj.get("original"):
+                proj["original"] = {"clips": json.loads(json.dumps(proj["clips"])),
+                                    "settings": json.loads(json.dumps(proj["settings"])), "at": time.time()}
+            by_id = {c["id"]: c for c in proj["clips"]}
+            notes = []
+            for cut in cuts:
+                c = by_id.get(cut["id"])
+                if not c:
+                    continue
+                a, b = cut["trim"]
+                c["trim"] = None if a <= 0.01 and b >= c["duration"] - 0.01 else [a, b]
+                notes.append(f"„{c.get('name', '')}“: {cut['why']} ({b - a:.1f} s)")
+            proj["settings"] = engine.settings_with_defaults(dict(proj["settings"], **AUTO_SETTINGS))
+            if proj["settings"].get("music"):
+                notes.append("Muzika kalbant automatiškai patyla" + (f"; taktas ≈ {60 / beat:.0f} BPM" if beat else ""))
+            notes.append("Svarbiausi žodžiai paryškinami priartinimu, kito kadro garsas prasideda truputį anksčiau")
+            proj["auto_notes"] = notes
+            proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
         _job_update(jid, message="Kuriu sumontuotą peržiūrą…", progress=0.1)
         _run_job(jid, user, pid, "render", True, None)
     except Exception as e:
@@ -3205,18 +3218,17 @@ def auto_edit(pid: str, user=Depends(current_user)):
 @app.post("/api/projects/{pid}/auto_edit/revert")
 def auto_edit_revert(pid: str, user=Depends(current_user)):
     """↩ Grįžti prie pradinės versijos (prieš automatinį montažą): klipų kirpimai, eilė ir nustatymai."""
-    proj = _load(user, pid)
-    orig = proj.get("original")
-    if not orig:
-        raise HTTPException(400, "Pradinės versijos nėra – automatinis montažas dar nedarytas")
-    now = {c["id"]: c for c in proj["clips"]}
-    clips = [dict(now[c["id"]], trim=c.get("trim"), sound=c.get("sound")) for c in orig["clips"] if c["id"] in now]
-    clips += [c for c in proj["clips"] if c["id"] not in {x["id"] for x in orig["clips"]}]  # vėliau įkelti
-    proj["clips"], proj["settings"] = clips, engine.settings_with_defaults(orig["settings"])
-    for k in ("original", "auto_notes", "plan_cache"):
-        proj.pop(k, None)
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        orig = proj.get("original")
+        if not orig:
+            raise HTTPException(400, "Pradinės versijos nėra – automatinis montažas dar nedarytas")
+        now = {c["id"]: c for c in proj["clips"]}
+        clips = [dict(now[c["id"]], trim=c.get("trim"), sound=c.get("sound")) for c in orig["clips"] if c["id"] in now]
+        clips += [c for c in proj["clips"] if c["id"] not in {x["id"] for x in orig["clips"]}]  # vėliau įkelti
+        proj["clips"], proj["settings"] = clips, engine.settings_with_defaults(orig["settings"])
+        for k in ("original", "auto_notes", "plan_cache"):
+            proj.pop(k, None)
+        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     return _public(proj)
 
 
@@ -3352,11 +3364,10 @@ class MuteBody(BaseModel):
 @app.put("/api/projects/{pid}/clips/{cid}/mute")
 def mute_clip(pid: str, cid: str, body: MuteBody, user=Depends(current_user)):
     """🔇 Nutildyti kadro garsus ir balso įrašą (vietoj jų – tyla; kadrui parinkta muzika / įgarsinimas lieka)."""
-    proj = _load(user, pid)
-    c = _clip(proj, cid)
-    c["muted"] = bool(body.muted)
-    proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
-    _save(user, proj)
+    with _update(user, pid) as proj:
+        c = _clip(proj, cid)
+        c["muted"] = bool(body.muted)
+        proj["prepared"], proj["words"], proj["lines"], proj["line_texts"] = False, None, None, None
     return _public(proj)
 
 
@@ -3366,4 +3377,4 @@ def _cover_src(proj, prep):
 
 for _routes in (voice_routes, split_routes, analysis_routes, cover_routes, vidiq_routes):  # 🎙 📊 🪟 🖼 🔗 vidIQ
     _routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD, ai=lambda u: openai_client(u),
-                     prep=_load_prep, secret=_secret)
+                     prep=_load_prep, secret=_secret, update=_update)

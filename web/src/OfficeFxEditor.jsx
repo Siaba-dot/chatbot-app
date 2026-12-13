@@ -36,7 +36,7 @@ export default function OfficeFxEditor({ item, office, busy, onSave, onCancel })
           <span className="hint">€</span>
           {d.rows.length > 1 && (
             <button type="button" className="btn small ghost danger" aria-label="Pašalinti eilutę"
-                    onClick={() => setD(x => ({ ...x, rows: x.rows.filter((_, j) => j !== i) }))} aria-label="Pašalinti eilutę"><X size={16} aria-hidden /></button>
+                    onClick={() => setD(x => ({ ...x, rows: x.rows.filter((_, j) => j !== i) }))}><X size={16} aria-hidden /></button>
           )}
         </div>
       ))}
