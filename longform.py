@@ -133,8 +133,11 @@ def ai_candidates(client, segments, duration, n=4, min_len=None, max_len=None, l
         "surprising facts, numbers, stories, strong opinions. Do NOT pick greetings, housekeeping, Q&A logistics. "
         f"Write 'title' (max 60 chars) and 'hook' (on-screen text, max 6 words) in {language} with perfect grammar "
         "and diacritics; 'reason' – one short sentence in Lithuanian why it works. 'score' 1-10 = how strong it "
-        'is standalone. Reply only JSON: {"clips": [{"start_seg": int, "end_seg": int, "title": str, "hook": str, '
-        '"reason": str, "score": int}]}' + (extra_rules or ""))
+        "is standalone. Check context: the clip must not start with a pronoun or reference whose meaning is "
+        "before the clip, must not drop a following qualification, irony or answer, and must not change the "
+        "speaker's meaning; 'context_note' – one short Lithuanian sentence on what context the viewer gets. "
+        'Reply only JSON: {"clips": [{"start_seg": int, "end_seg": int, "title": str, "hook": str, '
+        '"reason": str, "context_note": str, "score": int}]}' + (extra_rules or ""))
     last = None
     for m in AI_MODELS:
         try:
@@ -184,7 +187,8 @@ def validate(raw, segments, duration, n, lo, hi):
     for sc, i, j, c in _pick(cands, n):
         out.append(_clip(segments, i, j, duration, score=sc,
                          title=_short(c.get("title") or segments[i][0], 60),
-                         hook=_short(c.get("hook") or "", 48), reason=_short(c.get("reason") or "", 200)))
+                         hook=_short(c.get("hook") or "", 48), reason=_short(c.get("reason") or "", 200),
+                         context_note=_short(c.get("context_note") or "", 200)))
     return out
 
 

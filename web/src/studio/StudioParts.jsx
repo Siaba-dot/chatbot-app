@@ -1,8 +1,8 @@
 // Studijos rėmas: projekto juosta (viršuje), įrankių juosta (kairėje / telefone – apačioje), peržiūra (centre).
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft, Captions, Check, CircleAlert, Clapperboard, Download, Film, Gauge, Hand, LoaderCircle, Maximize2, MessageSquare, Mic, Minimize2,
-  Music, Palette, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Play, RotateCw, Sparkles, Square, Trash2, Type, WandSparkles,
+  ArrowLeft, Captions, Check, CircleAlert, Clapperboard, Download, Eye, Film, Gauge, Hand, History, LoaderCircle, Maximize2, MessageSquare, Mic, Minimize2,
+  Music, Palette, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Play, RotateCw, Sparkles, Square, Trash2, Type, WandSparkles, WifiOff,
 } from "lucide-react";
 import { fileUrl } from "../api.js";
 import { SplitLayoutEditor } from "../SplitLayout.jsx";
@@ -47,7 +47,7 @@ function JobChip({ job, onStop }) {
 }
 
 export function StudioBar({ proj, user, saveState, onRetrySave, job, hasClips, title, onRename, onPreview, onExport, onStop, onDelete, onLogout,
-  inspectorOpen, toggleInspector, previewReady }) {
+  inspectorOpen, toggleInspector, previewReady, onViewer, onVersions }) {
   const busy = !!job;
   return (
     <header className="s-bar">
@@ -56,7 +56,11 @@ export function StudioBar({ proj, user, saveState, onRetrySave, job, hasClips, t
       <div className="s-title">
         <input key={proj.title} defaultValue={title} aria-label="Projekto pavadinimas" maxLength={80}
                placeholder="Pavadinkite projektą" onBlur={e => onRename(e.target.value)} onKeyDown={e => e.key === "Enter" && e.target.blur()} />
-        {saveState === "error" ? (
+        {saveState === "offline" ? (
+          <span className="save-state is-offline" role="status" data-tip="Pakeitimai saugomi šiame įrenginyje ir bus išsiųsti grįžus ryšiui">
+            <WifiOff aria-hidden /><span>Nėra ryšio – saugoma įrenginyje</span>
+          </span>
+        ) : saveState === "error" ? (
           <span className="save-state is-error" role="alert">
             <CircleAlert aria-hidden /><span>Nepavyko išsaugoti</span>
             <IconButton icon={RotateCw} label="Bandyti išsaugoti dar kartą" size="sm" onClick={onRetrySave} />
@@ -73,12 +77,19 @@ export function StudioBar({ proj, user, saveState, onRetrySave, job, hasClips, t
         <Button icon={Play} disabled={busy || !hasClips} onClick={onPreview} className="hide-compact"
                 tip={previewReady ? "Sukurti peržiūrą su naujais nustatymais" : "Greita peržiūra prieš kuriant video"}>Peržiūra</Button>
         <IconButton icon={Play} label="Peržiūra" disabled={busy || !hasClips} onClick={onPreview} className="hide-desktop" />
+        {onViewer && <Button icon={Eye} disabled={!previewReady && !(proj.outputs || {}).final} onClick={onViewer} className="hide-compact"
+                tip="Kaip video atrodys TikTok, Instagram, Facebook ir YouTube programėlėse">Žiūrovo režimas</Button>}
+        {onViewer && <IconButton icon={Eye} label="Žiūrovo režimas" disabled={!previewReady && !(proj.outputs || {}).final} onClick={onViewer} className="hide-desktop" />}
         <Button variant="primary" icon={Download} disabled={!hasClips && !(proj.outputs || {}).final} onClick={onExport}>Eksportuoti</Button>
         <IconButton icon={inspectorOpen ? PanelRightClose : PanelRightOpen} label={inspectorOpen ? "Suskleisti nustatymus" : "Rodyti nustatymus"}
                     onClick={toggleInspector} className="hide-compact" />
         <UserMenu user={user} onLogout={onLogout}>
-          {close => <button type="button" role="menuitem" className="menu-item danger" onClick={() => { close(); onDelete(); }}>
-            <Trash2 aria-hidden />Ištrinti projektą</button>}
+          {close => <>
+            {onVersions && <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); onVersions(); }}>
+              <History aria-hidden />Versijų istorija</button>}
+            <button type="button" role="menuitem" className="menu-item danger" onClick={() => { close(); onDelete(); }}>
+              <Trash2 aria-hidden />Ištrinti projektą</button>
+          </>}
         </UserMenu>
       </div>
     </header>

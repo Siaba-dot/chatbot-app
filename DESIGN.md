@@ -109,6 +109,27 @@ tekstas ant gintaro 8.6:1; valdiklių kraštai ≥ 3:1. Naują spalvų porą pri
 Kodas: `web/src/Editor.jsx` (būsena ir serverio veiksmai), `web/src/studio/` (juosta, įrankiai, peržiūra, laiko juosta,
 skydeliai, eksportas), `web/src/ui/studio.css`.
 
+### Žiūrovo režimas (`web/src/viewer/`, `ui/viewer.css`)
+
+- Atidaromas juostos mygtuku „Žiūrovo režimas“ (akies ikonėlė; telefone – tik ikonėlė). Visas ekranas virš studijos,
+  uždaroma „×“ arba Esc. Antraštėje – „Simuliacija“ žyma (aiškiai skiriasi nuo tikros programėlės).
+- Rodiniai: **Peržiūra** (vienas telefonas, platformos – segmentuotas valdiklis; telefone – braukiama į šonus),
+  **Palyginimas** (≥ 1024 px: 4 sinchronizuoti telefonai; mažesniame ekrane nerodomas), **Žiūrovo akimis**
+  (1 / 3 / 5 s, ciklas, be garso, mažas ekranas, srautas), **DI žiūrovas** (12 kriterijų, laiko žymos).
+- Telefono sąsaja (`PlatformUI`) – tik lucide ikonėlės ir neutralūs elementai, be platformų logotipų ir be skaičių
+  (jokių išgalvotų „patinka“). Dydžiai – `cqw` nuo ekrano pločio, todėl vienodi bet kokio dydžio telefone.
+- Zonų sluoksnis: žalia punktyrinė – saugi zona, gintaras – galimas persidengimas, `--danger` – aptiktas persidengimas
+  (ir kadro radiniai, kurie liečia zoną). Laiko juostoje – tos pačios spalvos žymės, paspaudus – peršokama.
+- Kiekvienas taisymas – per „Prieš / Po“ langą (tikri kadrai iš serverio), po patvirtinimo – „Atšaukti“.
+- Telefono rėmas – `--phone-bezel`. Platformų sąsajai leidžiami `#000` / `#fff` (tekstas ant video).
+
+### Išgelbėjimas, kainos, korekcija (`web/src/rescue/`, `studio/AutoFix.jsx`, `ui/rescue.css`)
+
+- Įrašymo būsena juostoje: „Išsaugota“ / „Saugoma…“ / „Nėra ryšio – saugoma įrenginyje“ (gintaras) / klaida.
+- Nutrūkęs darbas – plaukiojanti kortelė po juosta (`--danger` kraštas): kur sustota, kas išsaugota, „Tęsti“.
+- Versijų istorija ir projekto išlaidų riba – avataro meniu → „Versijų istorija“.
+- Kaina prieš mokamą veiksmą – `CostNote` (minučių intervalas, kiek liks, pigesnis kelias); viršijus – `--danger-soft`.
+
 ## 4. Komponentai
 
 Bendri komponentai – `web/src/ui/index.jsx`, stiliai – `web/src/ui/components.css`. Prieš kuriant naują – patikrinti, ar jo nėra.
@@ -151,7 +172,7 @@ Kiekvienas mygtukas tik su ikonėle privalo turėti patarimą.
 
 ## 6. CSS taisyklės
 
-- Failai: `ui/tokens.css` → `base.css` → `components.css` → `features.css` → `pages.css` → `studio.css`
+- Failai: `ui/tokens.css` → `base.css` → `components.css` → `features.css` → `pages.css` → `studio.css` → `viewer.css` → `rescue.css`
   (įeina per `web/src/styles.css`). Vienas blokas – viena vieta; dubliuoti stilių negalima.
 - Tik žetonai (`var(--…)`). Išimtys: `#000` / `#fff` video drobėms ir tekstui ant video.
 - `!important` – tik `prefers-reduced-motion` taisyklėje. Kitur nenaudoti.

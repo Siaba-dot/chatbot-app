@@ -18,10 +18,10 @@ Tai tikrina `tests/test_architecture.py`.
 | Sl. | Paskirtis | Moduliai |
 |---|---|---|
 | 0 | Pagrindas: ffmpeg įrankiai, tekstai, stilius, geometrija | `video_editor.py`, `scripts.py`, `style.py`, `geom.py` |
-| 1 | Efektai ir analizė (vienas efektas = viena vieta) | `animations.py`, `accents.py`, `aim.py`, `fxpack.py`, `automontage.py`, `screenfx.py`, `officefx.py`, `splitbg.py`, `bgswap.py`, `logos.py`, `aitheme.py`, `analyzer.py`, `vidiq.py`, `studio_memory.py`, `longform.py`, `preflight.py` |
+| 1 | Efektai ir analizė (vienas efektas = viena vieta) | `animations.py`, `accents.py`, `aim.py`, `fxpack.py`, `automontage.py`, `screenfx.py`, `officefx.py`, `splitbg.py`, `bgswap.py`, `logos.py`, `aitheme.py`, `analyzer.py`, `vidiq.py`, `studio_memory.py`, `longform.py`, `preflight.py`, `viewer_zones.py`, `viewer_scan.py`, `viewer_report.py`, `viewer_ai.py`, `autofix.py`, `context_check.py`, `cost_estimate.py` |
 | 2 | Galutinio video sudėjimas (ffmpeg grafas) | `reels_studio.py` |
 | 3 | Darbų eiga: paruošimas → montažas → efektai → rezultatas | `engine.py` |
-| 4 | Sąsajos: HTTP API ir senoji Streamlit studija | `api/server.py`, `api/*_routes.py`, `api/uploads.py`, `accounts.py`, `clips_ui.py`, `main.py`, `pages/` |
+| 4 | Sąsajos: HTTP API ir senoji Streamlit studija | `api/server.py`, `api/*_routes.py`, `api/uploads.py`, `api/job_store.py`, `api/project_history.py`, `api/spend_ledger.py`, `accounts.py`, `clips_ui.py`, `main.py`, `pages/` |
 | – | Naršyklės programa (React) – kalba tik per `/api/*` | `web/src/` |
 
 Kryptis: `web → api/server (4) → engine (3) → reels_studio (2) → efektai (1) → pagrindas (0)`.
@@ -33,8 +33,20 @@ Taisyklės:
 - `server.py` arti eilučių ribos – nauji adresai keliami į `api/<sritis>_routes.py` su `register(app, current_user, …)`
   (pvz. `voice_routes`, `split_routes`, `analysis_routes`, `cover_routes`, `vidiq_routes`); serverio funkcijos perduodamos parametrais, ne importu.
 - Žinoma techninė skola surašyta `KNOWN_DEBT`. Jos **negalima didinti**, o sutvarkytą reikia išbraukti.
-- Atskirai išjungiamos funkcijos – `api/features.py` (`REELS_FEATURES_OFF=atmintis,iskarpos,patikra`). Išjungta funkcija
+- Atskirai išjungiamos funkcijos – `api/features.py` (`REELS_FEATURES_OFF=atmintis,iskarpos,patikra,ziurovas,korekcija,kainos`). Išjungta funkcija
   grąžina 404, o naršyklė jos nerodo (`/api/me` → `features`). Nauja didelė funkcija įrašoma ten pat.
+- **Mokami veiksmai – tik per `spend_ledger.charge(…, key=…)`.** Raktas = tas pats darbas (pvz. įrašo maiša), todėl
+  pakartotinis bandymas ar serverio persikrovimas minučių nenurašo dar kartą. Prieš mokamą veiksmą naršyklė rodo
+  `cost_estimate.estimate()` prognozę (`/api/projects/{pid}/estimate?op=…`); naudotojui – be vidinės API kainos (`for_user`).
+  Projekto riba (`proj.budget`) tikrinama prieš kalbos atpažinimą.
+- **Projekto išgelbėjimas:** kiekvienas `_save` kviečia `project_history.autosave` (versijos `<projektas>/history/`),
+  prieš rizikingą pakeitimą (žiūrovo taisymas, korekcija, atkūrimas) – `project_history.snapshot(…, reason)`.
+  Darbų būsena rašoma `DATA/jobs/<id>.json` (`job_store.track`); po persikrovimo darbai tampa „interrupted“ su
+  diagnoze ir „Tęsti“ (`/api/jobs/{id}/resume`). Naujas darbų tipas turi naudoti `_start` / `_job_update`, kad tai veiktų.
+- Žiūrovo režimas (`viewer_*.py`, `api/viewer_routes.py`, `web/src/viewer/`): platformų zonos – `viewer_zones.PLATFORMS`
+  (normalizuotos 1080×1920, viešų gidų reikšmės). DI žiūrovas – vietinis (`viewer_ai.analyse`); gilesnė analizė – tik
+  esamu raktu, Premium analizių kvota, rezultatas kešuojamas. Negalima rodyti išgalvotų peržiūrų, išlaikymo procentų ar
+  populiarumo prognozių (`viewer_ai.validate_deep` tai atmeta).
 - Studijos atmintis (`studio_memory.py`, `api/memory_routes.py`): kalbos atpažinimas visada gauna vartotojo žodyną
   (`memory_routes.glossary(user)` → `engine.prepare(glossary=…)`), AI režisierius – jo taisykles. Naujas atpažinimo
   kelias turi elgtis taip pat.
