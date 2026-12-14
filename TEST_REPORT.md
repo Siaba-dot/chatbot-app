@@ -1,5 +1,41 @@
 # Testavimo ataskaita
 
+## 2026-12-14 (2): žiūrovo režimas, išgelbėjimas, kainos, konteksto patikra, korekcija
+
+| Paleidimas | Rezultatas | Trukmė |
+|---|---|---|
+| šaka, tarpinis paleidimas (serveris baigtas, prieš naršyklės dalį) | 458 passed | 23 min. 50 s |
+| `claude/ziurovo-rezimas`, visas rinkinys su galutiniu kodu | **459 passed**, 0 nepavykusių, 0 praleistų | 20 min. 29 s |
+| `cd web && npm run build` | praeina | ~3,4 s |
+
+Nauji testai (29): `test_viewer.py` (9), `test_rescue.py` (10), `test_autofix.py` (5), `test_context_check.py` (5).
+Esamų testų nekeista ir nesusilpninta. `test_security.py` automatiškai surenka ir naujus `/api/*` adresus.
+
+**Tikras video apdorojimas testuose:** sugeneruoti ffmpeg vaizdo įrašai su `drawtext` tekstu (kraštas, sąsajos zona,
+šviesus fonas), nupieštu veidu (aptinkamas Haar), juoda pradžia ir tyla pabaigoje (korekcija apkarpo, matuoja iš
+naujo: juoda < 0,3 s), 90 s Full HD (analizė < 60 s; matuota 6,9 s, ~130 MB).
+
+**Naršyklė (Playwright, Chrome, tikras API + vite)** – `web/scripts/*_e2e.py`, 0 JS klaidų:
+- Žiūrovo režimas 1920×1080, 1536×864, 1366×768, 1024×768, 390×844: peržiūra, palyginimas (≥ 1024), žiūrovo akimis,
+  DI žiūrovas, „Prieš / Po“, srautas. Rasti ir pataisyti: telefono rėmas išlįsdavo už 390 px ekrano, „Prieš / Po“
+  telefone netilpo, kortelių skirtukai lūždavo į 2 eil., keičiant rodinį dingdavo laikas.
+- Serverio persikrovimas vykstant renderiui (kill -9): darbas pažymėtas „nutrūko“ (etapas „Analizė“, kas išsaugota),
+  naršyklėje – kortelė, „Tęsti“ → video sukurtas.
+- Ryšio dingimas (`context.set_offline`): „Nėra ryšio – saugoma įrenginyje“, pakeitimas `localStorage`; grįžus
+  ryšiui – išsiųsta, „Išsaugota“, kopija išvalyta.
+- Versijų istorija, išlaidų puslapis, konteksto patikra su „Praplėsti“ (0:09–0:22 → 0:04–0:33), automatinė korekcija
+  (10 pastabų → 8, 1 ciklas, vienas kūrybinis pakeitimas paliktas patvirtinti).
+
+**Kas nepatikrinta:**
+- Tikras OpenAI (gilesnė DI analizė, DI konteksto pastaba) – tik su imitacija; mokami API nekviesti.
+- Veidų aptikimas tikruose įrašuose (testuota su nupieštu veidu); profilio veidai Haar neaptinkami.
+- Konteksto patikra tikrame lietuviškame webinare – testuota su paruoštu transkriptu (naršyklės patikroje taip pat).
+- Tikros programėlių sąsajos skiriasi pagal įrenginį ir versiją – zonos apytikslės.
+- Gamybinis serveris – nediegta.
+
+---
+
+
 Data: 2026-12-14. Aplinka: Linux konteineris (4 branduoliai), Python 3, ffmpeg, Chrome (Playwright).
 Išorinės paslaugos (OpenAI) testuose **imituojamos** – tikros mokamos API nekviestos.
 

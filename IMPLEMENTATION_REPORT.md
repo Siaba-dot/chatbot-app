@@ -1,5 +1,40 @@
 # Įgyvendinimo ataskaita
 
+## 2026-12-14 (2): žiūrovo režimas, projekto išgelbėjimas, kainų prognozė, konteksto patikra, automatinė korekcija
+
+Šaka: `claude/ziurovo-rezimas` (nuo `main` f82d51a). Funkcijų jungikliai: `ziurovas`, `korekcija`, `kainos`
+(`REELS_FEATURES_OFF`). Ekrano nuotraukos – `docs/dizainas/v4/`.
+
+### Kas buvo prieš
+- Patikra prieš publikuojant (`preflight.py`): galutinio video matavimai ir pavieniai „Pataisyti“ mygtukai, be ciklo.
+- Saugių zonų nebuvo; platformų sąsajos simuliacijos nebuvo.
+- Projektas – vienas `project.json` (užraktas, PR 185). Versijų nebuvo. Darbai – tik atmintyje: serveriui persikrovus,
+  eiga dingdavo, naršyklė laukdavo be galo. Nutrūkus ryšiui nustatymai likdavo tik atmintyje.
+- Minutės nurašomos `accounts.add_minutes_for` be darbo rakto (pakartojus – iš naujo). Kainos prieš veiksmą nerodytos.
+- Ilgas video → Reels: AI ar taisyklės parenka atkarpas, konteksto (nukirsti sakiniai, įvardžiai) netikrino.
+
+### Kas nauja
+| Sritis | Failai | Kas |
+|---|---|---|
+| Žiūrovo režimas | `viewer_zones.py`, `viewer_scan.py`, `viewer_report.py`, `viewer_ai.py`, `api/viewer_routes.py`, `web/src/viewer/*` | 4 platformų zonos; tikra kadrų analizė (2 k./s, 360×640: veidai – OpenCV Haar, teksto vietos – morfologinis gradientas, WCAG kontrastas, judesys); taisyklės pagal nustatymus (kabliukas, CTA, logotipas, titrų dydis, skaitymo laikas); problemos su laiku, platforma, pasiūlymu; „Prieš / Po“ iš tikrų kadrų; „Pataisyti“ / „Pataisyti viską“ su atšaukimu; 4 atskiros platformų versijos (originalas nekeičiamas); keturi sinchronizuoti telefonai; braukimas telefone; „Žiūrovo akimis“ (1/3/5 s, ciklas, be garso, mažas ekranas, srautas su demonstraciniais ir jūsų pačių įrašais); DI žiūrovas – 12 kriterijų su laiko žymomis vietoje, gilesnė analizė – pasirinktinai esamu raktu |
+| Išgelbėjimas | `api/project_history.py`, `api/job_store.py`, `api/rescue_routes.py`, `web/src/rescue/Rescue.jsx` | Automatinės versijos (kas 3 min. pasikeitus, iki 20) ir prieš svarbius veiksmus; versijų istorija ir atkūrimas (su atšaukimu); darbų būsena diske, po persikrovimo – „nutrūko“, etapas, kas išsaugota, „Tęsti“; neišsiųsti nustatymai – `localStorage`, išsiunčiami grįžus ryšiui; laukimas nenutrūksta dingus ryšiui |
+| Kainos | `cost_estimate.py`, `api/spend_ledger.py`, `web/src/rescue/Costs.jsx` | Prognozė (intervalas, paslaugos, kiek liks, pigesnis kelias) prieš kūrimą, ilgo video paiešką, korekciją, DI analizę; projekto riba; išlaidų puslapis `#/islaidos`; administratoriui – API kaina, serverio ištekliai, preliminarus pelnas; idempotentiškas žurnalas – tas pats darbas neapmokestinamas dukart |
+| Konteksto patikra | `context_check.py`, `longform.py`, `api/longform_routes.py`, `Longform.jsx` | 6 patikros (pradžia, nukirsti sakiniai, įvardžiai, tema, išlygos, pabaiga), siūlomos praplėstos ribos („Praplėsti“, tekstas nekeičiamas), paaiškinimas, kodėl atkarpa parinkta; DI pastaba – toje pačioje užklausoje; pakartotinė paieška naudoja išsaugotą transkripciją |
+| Korekcija | `autofix.py`, `api/autofix_routes.py`, `studio/AutoFix.jsx` | Ciklas analizė → pataisymas → perkūrimas → analizė (iki 2 kartų, stoja nebegerėjant); saugūs pataisymai automatiškai, kūrybiniai – tik pažymėjus; „Atšaukti pataisymus“ |
+
+`server.py`: 3385 → 3393 eil. (riba 3400) – tik registracija ir kabliukai (`_save` → autosave, `_job_update` → track,
+transkripcijos mokestis per žurnalą, projekto riba).
+
+### Ko sąmoningai nedaryta
+- Tikras OCR: savo užrašų tekstą žinome tiksliai, kadruose aptinkama tik teksto **vieta** ir dydis.
+- Objektų aptikimas neuroniniais tinklais (YOLO ir pan.) – per sunku 4 GB serveriui; naudojami Haar veidai.
+- Peržiūrų, išlaikymo ar populiarumo prognozės – nerodomos (DI atsakymai su tokiais skaičiais atmetami).
+- Platformų logotipai ir prekių ženklai – simuliacijoje nenaudojami.
+
+---
+
+## 2026-12-14 (1): studijos atmintis, ilgas video, patikra
+
 Šaka: `claude/konkurenciniai-pranasumai` (nuo `main`). Data: 2026-12-14. Atrinkimo pagrindimas –
 [INNOVATION_ROADMAP.md](INNOVATION_ROADMAP.md).
 

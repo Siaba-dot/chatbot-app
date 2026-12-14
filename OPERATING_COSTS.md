@@ -35,6 +35,22 @@ Minutės užskaitomos vartotojo plano limitui (`accounts.add_minutes_for`): 60 m
 Premium mėnesio limitą (60 min.). Jei minučių neužtenka – automatiškai naudojamas nemokamas pauzių režimas ir
 vartotojui parodoma pastaba.
 
+## Funkcijos, pridėtos 2026-12-14 (2)
+
+| Funkcija | API kaina | CPU / atmintis (išmatuota šiame konteineryje) | Pastabos |
+|---|---|---|---|
+| **Žiūrovo režimas: kadrų analizė** | **0 $** | 90 s 1080×1920 – 6,9 s, ~130 MB (python + ffmpeg); 12,5 s – ~1,5 s | Tik vietinis OpenCV ir ffmpeg (2 k./s, 360×640), riba 240 s |
+| **DI žiūrovas (12 kriterijų)** | **0 $** | < 0,1 s | Vietinės taisyklės pagal transkripciją ir kadrų analizę |
+| **Gilesnė DI analizė** (pasirinktinai) | ~0,001–0,003 $ / video (gpt-4.1-mini, ~2–4 tūkst. įvesties, ≤ 800 išvesties žetonų – įvertinimas) | – | Tik Premium, esamu raktu, 1 analizė iš kvotos, rezultatas kešuojamas (pakartojus – nemokama) |
+| **Prieš / Po kadras** | **0 $** | ~0,3–0,8 s vienam kadrui | Esamas `style_preview` |
+| **Projekto versijos** | **0 $** | ~2–20 KB vienai versijai, iki 50 versijų projektui | Tik nustatymai ir klipų sąrašas, ne video failai |
+| **Darbų būsena diske** | **0 $** | < 1 KB darbui, rašoma ne dažniau kaip kas 3 s, trinama po 7 d. | |
+| **Kainų prognozė, išlaidų žurnalas** | **0 $** | JSONL, < 200 B įrašui | |
+| **Konteksto patikra** | **0 $** papildomai | < 10 ms | DI pastaba – toje pačioje užklausoje; pakartotinė paieška naudoja išsaugotą transkripciją (anksčiau – mokama iš naujo) |
+| **Automatinė korekcija** | **0 $**, jei kalba jau atpažinta | 1–2 papildomi video perkūrimai (kaip „Kurti video“) | Jei apkarpoma pradžia ar pabaiga – titrai atpažįstami iš naujo (kaina rodoma prieš paleidžiant) |
+
+Nauji mokami API neįjungti. Papildomų serverio paslaugų nereikia.
+
 ## Ekonomika vienam Premium vartotojui (mėn.)
 
 Prielaida: 60 min. atpažinimo, iš jų 30 min. – vienas webinaras (~6 Reels), likusios – įprasti Reels;

@@ -6,6 +6,8 @@ sukuria atskirą projektą (su kabliuku ir „Mano stiliumi“). Toliau – įpr
 
 Serverio funkcijos perduodamos per register() (create – projekto kūrimas, jobs – darbų eilė), importo ciklo nėra.
 """
+import hashlib
+import json
 import os
 import time
 import traceback
@@ -14,12 +16,13 @@ import uuid
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-import accounts
+import context_check
+import cost_estimate
 import engine
 import longform
 import studio_memory
 import video_editor
-from api import features, memory_routes
+from api import features, memory_routes, spend_ledger
 
 MAX_MINUTES = float(os.environ.get("REELS_LONGFORM_MAX_MIN", "60"))  # ilgiausias analizuojamas įrašas (min.)
 
@@ -32,6 +35,10 @@ class FindBody(BaseModel):
 
 class CreateBody(BaseModel):
     ids: list[int]
+
+
+class AdjustBody(BaseModel):
+    id: int
 
 
 def _source(proj):
@@ -52,6 +59,35 @@ def _transcript(client, path, user):
     return segments
 
 
+def _seg_path(d, clip):
+    return os.path.join(d, f"longform_{clip['id']}.json")
+
+
+def _clip_key(clip):
+    """Tas pats įrašas (failas nepakeistas) = tas pats kalbos atpažinimas – antrą kartą nemokama."""
+    try:
+        mt = os.path.getmtime(clip["path"])
+    except OSError:
+        mt = 0
+    return "longform:" + hashlib.sha1(f"{clip['id']}|{clip.get('duration')}|{mt:.0f}".encode()).hexdigest()[:20]
+
+
+def cached_segments(d, clip):
+    try:
+        with open(_seg_path(d, clip), encoding="utf-8") as f:
+            data = json.load(f)
+        return [tuple(x) for x in data["segments"]] if data.get("key") == _clip_key(clip) else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _save_segments(d, clip, segments):
+    tmp = _seg_path(d, clip) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"key": _clip_key(clip), "segments": [list(x) for x in segments]}, f, ensure_ascii=False)
+    os.replace(tmp, _seg_path(d, clip))
+
+
 def register(app, current_user, load, pdir, save, public, max_upload, ai=None, update=None, jobs=None,
              create=None, **_):
     def run_guarded(jid, fn):
@@ -70,15 +106,28 @@ def register(app, current_user, load, pdir, save, public, max_upload, ai=None, u
         clip = _source(proj)
         dur = float(clip.get("duration") or video_editor.media_duration(clip["path"]))
         client, note, segments = ai(user), "", None
+        d = pdir(user, pid)
+        cached = cached_segments(d, clip) if client is not None else None
         left = user.get("minutes_left")
-        if client is not None and left is not None and left < dur / 60:
+        if client is not None and cached is None and left is not None and left < dur / 60:
             client, note = None, (f"Neužtenka kalbos atpažinimo minučių (reikia {dur / 60:.0f}, liko {left:.0f}) – "
                                   "atkarpos parinktos pagal pauzes.")
+        cap = (proj.get("budget") or {}).get("max_minutes")
+        if client is not None and cached is None and cap is not None \
+                and spend_ledger.project_spent(user["username"], pid) + dur / 60 > float(cap) + 1e-6:
+            client, note = None, (f"Kalbos atpažinimas viršytų projekto išlaidų ribą ({float(cap):.0f} min.) – "
+                                  "atkarpos parinktos pagal pauzes (nemokamai).")
         mode = "pauses"
         if client is not None:
-            say("Atpažįstu kalbą (ilgam įrašui – kelios minutės)…", 0.1)
-            segments = _transcript(client, clip["path"], user)
-            accounts.add_minutes_for(user["username"], dur / 60)
+            if cached is not None:  # jau atpažinta (pvz. ankstesnė paieška ar darbas nutrūko) – nemokama
+                segments = cached
+            else:
+                say("Atpažįstu kalbą (ilgam įrašui – kelios minutės)…", 0.1)
+                segments = _transcript(client, clip["path"], user)
+                _save_segments(d, clip, segments)
+            est = cost_estimate.estimate("longform", dur, {"ai": True})
+            spend_ledger.charge(user["username"], pid, "longform", _clip_key(clip), minutes=dur / 60,
+                                api_usd=est["api_usd"][0], note=clip.get("name", ""))
             say("Ieškau stipriausių vietų…", 0.7)
             try:
                 lang = video_editor.LANGUAGES.get(proj["settings"].get("subtitle_language"), "Lithuanian")
@@ -96,8 +145,11 @@ def register(app, current_user, load, pdir, save, public, max_upload, ai=None, u
         if not cands:
             raise ValueError("Tinkamų atkarpų nerasta – įrašas per trumpas arba be aiškių pauzių. "
                              "Pabandykite kitą trukmę.")
+        lo, hi = longform.clean_len(body.min_len, body.max_len)
         for k, c in enumerate(cands):
             c["id"] = k
+            if segments:  # 🧩 konteksto patikra: ar atkarpa suprantama be viso įrašo
+                context_check.annotate(c, segments, lo, hi)
         result = {"clip": clip["id"], "mode": mode, "duration": round(dur, 1), "note": note, "candidates": cands,
                   "at": time.time()}
         with update(user, pid) as cur:
@@ -147,6 +199,28 @@ def register(app, current_user, load, pdir, save, public, max_upload, ai=None, u
         body = FindBody(count=max(1, min(longform.MAX_CLIPS, body.count)), min_len=lo, max_len=hi)
         return jobs["start"](user, pid, "longform", False, None,
                              lambda jid, u, p, *_: run_guarded(jid, lambda: find(jid, u, p, body)))
+
+    @app.post("/api/projects/{pid}/longform/adjust")
+    def longform_adjust(pid: str, body: AdjustBody, user=Depends(current_user)):
+        """Pritaikyti konteksto patikros pasiūlytas ribas (atkarpa praplečiama sakiniais, tekstas nekeičiamas)."""
+        features.require("iskarpos")
+        proj = load(user, pid)
+        lf = proj.get("longform") or {}
+        clip = next((c for c in proj["clips"] if c["id"] == lf.get("clip")), None)
+        cand = next((c for c in lf.get("candidates", []) if c["id"] == body.id), None)
+        sug = ((cand or {}).get("context") or {}).get("suggestion")
+        segments = cached_segments(pdir(user, pid), clip) if clip else None
+        if not cand or not sug or not segments:
+            raise HTTPException(400, "Šiai atkarpai pasiūlymo nėra")
+        a, b = sug["seg"]
+        keep = {k: cand[k] for k in ("score", "title", "hook", "reason", "context_note", "id") if k in cand}
+        new = longform._clip(segments, a, b, lf.get("duration") or segments[-1][2], **keep)
+        context_check.annotate(new, segments, longform.MIN_LEN, longform.MAX_LEN)
+        new["adjusted"] = True
+        with update(user, pid) as cur:
+            cur_lf = cur.get("longform") or {}
+            cur_lf["candidates"] = [new if c["id"] == body.id else c for c in cur_lf.get("candidates", [])]
+        return new
 
     @app.post("/api/projects/{pid}/longform/create")
     def longform_create(pid: str, body: CreateBody, user=Depends(current_user)):

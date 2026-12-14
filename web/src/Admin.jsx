@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Dices, Lock, Pencil, Trash2 } from "lucide-react";
 import { IconButton } from "./ui/index.jsx";
+import { AdminCosts } from "./rescue/Costs.jsx";
 import { api } from "./api.js";
 import AdminKey from "./AdminKey.jsx";
 
@@ -238,6 +239,7 @@ export default function Admin({ me }) {
       </div>
       {error && <div className="error">{error}</div>}
       <Settings onError={setError} />
+      {(me.features || {}).kainos !== false && <AdminCosts />}
       {created && (
         <div className="card section">
           <b>Klientas sukurtas.</b> Perduokite jam:

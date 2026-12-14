@@ -4,6 +4,8 @@ import { Archive, Copy, Download, History, Image as ImageIcon, LoaderCircle, Ref
 import { fileUrl } from "../api.js";
 import CoverPicker from "../CoverPicker.jsx";
 import Preflight from "./Preflight.jsx";
+import AutoFix from "./AutoFix.jsx";
+import { CostNote } from "../rescue/Costs.jsx";
 import { Button, EmptyState } from "../ui/index.jsx";
 
 // failo versija adrese: naujas video ar perkurtas viršelis – naujas adresas (naršyklė neima senos kopijos)
@@ -104,6 +106,7 @@ export default function ExportPanel({ id, proj, s, user, busy, hasClips, fmtJob,
         {hasClips
           ? (s.all_formats !== false ? "Bus sukurti 3 formatai: 9:16, 16:9 ir 4:5, su viršeliu ir aprašymu." : "Bus sukurtas video su viršeliu ir aprašymu.")
           : "Pirmiausia įkelkite ar nufilmuokite medžiagą."}
+        {hasClips && (user.features || {}).kainos !== false && <CostNote id={id} op="render" />}
       </EmptyState>
     );
   }
@@ -155,6 +158,9 @@ export default function ExportPanel({ id, proj, s, user, busy, hasClips, fmtJob,
       {(user.features || {}).patikra !== false && (
         <Preflight key={fin.at} id={id} proj={proj} busy={busy} onSettings={onSettings} onOpenTool={onOpenTool}
                    onRender={onRender} setError={setError} />
+      )}
+      {(user.features || {}).korekcija !== false && (
+        <AutoFix id={id} proj={proj} busy={busy} setProj={setProj} setError={setError} setToast={setToast} />
       )}
 
       {!CAN_SHARE && (

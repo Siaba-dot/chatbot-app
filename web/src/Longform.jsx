@@ -1,7 +1,8 @@
 // Ilgas video → keli Reels: įkeliamas ilgas įrašas (webinaras, pokalbis), studija randa užbaigtas mintis,
 // naudotoja pasirenka ir gauna atskirus projektus. Logika – serveryje (api/longform_routes.py, longform.py).
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ExternalLink, Film, Play, Scissors, Square, Upload } from "lucide-react";
+import { CircleAlert, Check, ExternalLink, Film, MoveHorizontal, Play, Scissors, Square, Upload } from "lucide-react";
+import { CostNote } from "./rescue/Costs.jsx";
 import { api, fileUrl, upload, waitJob } from "./api.js";
 import { Button, Chips, EmptyState, ErrorAlert, fmtTime } from "./ui/index.jsx";
 
@@ -26,6 +27,8 @@ export default function Longform({ pid: routePid, user }) {
   const [picked, setPicked] = useState([]);
   const [made, setMade] = useState([]);
   const [playing, setPlaying] = useState(null);
+  const [est, setEst] = useState(null);         // kainos prognozė prieš paiešką
+  const [adjusting, setAdjusting] = useState("");
   const video = useRef(null);
 
   useEffect(() => {
@@ -35,6 +38,26 @@ export default function Longform({ pid: routePid, user }) {
   }, [routePid]);
 
   const lf = proj && proj.longform;
+  const costs = !user || (user.features || {}).kainos !== false;
+  useEffect(() => {  // naujam failui trukmę perskaito naršyklė (be įkėlimo), esamam projektui – serveris
+    if (!costs || lf) return undefined;
+    if (pid) { api(`/projects/${pid}/estimate?op=longform`).then(setEst).catch(() => setEst(null)); return undefined; }
+    if (!file) { setEst(null); return undefined; }
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    v.onloadedmetadata = () => api(`/estimate?op=longform&duration=${Math.round(v.duration || 0)}`).then(setEst).catch(() => setEst(null));
+    v.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file, pid, !!lf]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function adjust(c) {  // konteksto patikros pasiūlytos ribos: atkarpa praplečiama sakiniais
+    setAdjusting(c.id);
+    try {
+      const n = await api(`/projects/${pid}/longform/adjust`, { method: "POST", body: { id: c.id } });
+      setProj(p => ({ ...p, longform: { ...p.longform, candidates: p.longform.candidates.map(x => (x.id === c.id ? n : x)) } }));
+    } catch (e) { setError(e.message); } finally { setAdjusting(""); }
+  }
   const busy = !!stage;
   const track = j => { setProgress(j.progress || 0); setMessage(j.message || ""); };
 
@@ -115,7 +138,8 @@ export default function Longform({ pid: routePid, user }) {
           <div className="field"><label>Vieno Reels trukmė</label><Chips label="Trukmė" items={LENGTHS} value={len} onChange={setLen} /></div>
           <p className="hint">{ai ? "Kalba atpažįstama automatiškai – naudojamos jūsų plano minutės (tiek, kiek trunka įrašas)."
             : "Pagrindiniame plane atkarpos randamos pagal pauzes. Atpažinimas pagal kalbą – Premium plane."}</p>
-          <Button variant="primary" icon={Scissors} loading={busy} disabled={busy || (!pid && !file)} onClick={find}>Rasti atkarpas</Button>
+          {est && <CostNote est={est} />}
+          <Button variant="primary" icon={Scissors} loading={busy} disabled={busy || (!pid && !file) || (est && est.enough === false && ai)} onClick={find}>Rasti atkarpas</Button>
           {busy && <Progress value={progress} message={message} />}
         </section>
       )}
@@ -137,7 +161,8 @@ export default function Longform({ pid: routePid, user }) {
                     <b>{c.title}</b>
                     <span className="hint">{fmtTime(c.start)}–{fmtTime(c.end)} · {Math.round(c.end - c.start)} s{lf.mode !== "pauses" ? ` · balas ${c.score}/10` : ""}</span>
                     {c.hook && <span className="lf-hook">Kabliukas: „{c.hook}“</span>}
-                    {c.reason && <span className="hint">{c.reason}</span>}
+                    {(c.why || c.reason) && <span className="hint">{c.why || c.reason}</span>}
+                    {c.context && <Context c={c} busy={busy || !!adjusting || !!c.project} loading={adjusting === c.id} onAdjust={() => adjust(c)} />}
                     {c.text && <p className="lf-text">{c.text}</p>}
                   </div>
                   <div className="lf-actions">
@@ -160,6 +185,26 @@ export default function Longform({ pid: routePid, user }) {
             </EmptyState>
           )}
         </>
+      )}
+    </div>
+  );
+}
+
+// Semantinė konteksto patikra: ar ištrauka suprantama be likusio įrašo (context_check.py)
+function Context({ c, busy, loading, onAdjust }) {
+  const bad = c.context.checks.filter(x => !x.ok);
+  const sug = c.context.suggestion;
+  return (
+    <div className={"lf-context" + (bad.length ? " warn" : " ok")}>
+      {bad.length === 0
+        ? <span><Check aria-hidden />{c.adjusted ? "Ribos praplėstos – kontekstas tvarkingas" : "Kontekstas tvarkingas: pradžia, sakiniai ir pabaiga užbaigti"}</span>
+        : bad.map(x => <span key={x.id}><CircleAlert aria-hidden />{x.detail}</span>)}
+      {sug && (
+        <div className="lf-sug">
+          <span className="hint">Siūloma: {fmtTime(sug.start)}–{fmtTime(sug.end)} ({Math.round(sug.end - sug.start)} s)
+            {sug.text_before && <> · pradžioje „…{sug.text_before.slice(-80)}“</>}{sug.text_after && <> · pabaigoje „{sug.text_after.slice(0, 80)}…“</>}</span>
+          <Button size="small" icon={MoveHorizontal} loading={loading} disabled={busy} onClick={onAdjust}>Praplėsti</Button>
+        </div>
       )}
     </div>
   );

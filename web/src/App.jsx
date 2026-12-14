@@ -5,6 +5,7 @@ import Projects from "./Projects.jsx";
 import Editor from "./Editor.jsx";
 import Admin from "./Admin.jsx";
 import Memory from "./Memory.jsx";
+import { Spending } from "./rescue/Costs.jsx";
 import Longform from "./Longform.jsx";
 import Reset from "./Reset.jsx";
 import { Terms, Privacy, Refund } from "./Legal.jsx";
@@ -22,6 +23,7 @@ function useRoute() {
   const m = hash.match(/^#\/p\/([a-f0-9]{12})/);
   if (hash.startsWith("#/admin")) return { page: "admin" };
   if (hash.startsWith("#/atmintis")) return { page: "memory" };
+  if (hash.startsWith("#/islaidos")) return { page: "spending" };
   const lf = hash.match(/^#\/iskarpos(?:\/([a-f0-9]{12}))?/);
   if (lf) return { page: "longform", id: lf[1] || null };
   if (hash.startsWith("#/terms")) return { page: "terms" };
@@ -81,6 +83,7 @@ export default function App() {
       </header>
       {route.page === "admin" && user.plan === "admin" ? <Admin me={user} />
         : route.page === "memory" && on("atmintis") ? <Memory />
+        : route.page === "spending" && on("kainos") ? <Spending />
         : route.page === "longform" && on("iskarpos") ? <Longform key={route.id || "new"} pid={route.id} user={user} />
         : <Projects user={user} onUserChange={() => api("/me").then(setUser)} />}
     </>

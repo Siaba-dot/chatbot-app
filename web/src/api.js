@@ -66,8 +66,14 @@ export function waitJob(jobId, onUpdate) {
         if (j.status === "done") return resolve(j);
         if (j.status === "error") return reject(new ApiError(500, j.message));
         if (j.status === "cancelled") return reject(new ApiError(499, "Sustabdyta"));
+        if (j.status === "interrupted") return reject(new ApiError(503, j.message || "Darbas nutrūko – serveris buvo paleistas iš naujo"));
+        if (j.status === "resumed" && j.resumed_by) { jobId = j.resumed_by; return setTimeout(tick, 300); }
         setTimeout(tick, 1200);
-      } catch (e) { reject(e); }
+      } catch (e) {
+        // Nutrūko ryšys – darbas serveryje tęsiasi; laukiam ir klausiam vėl (nepametam rezultato)
+        if (!(e instanceof ApiError) || [502, 503, 504].includes(e.status)) return setTimeout(tick, 3000);
+        reject(e);
+      }
     };
     tick();
   });

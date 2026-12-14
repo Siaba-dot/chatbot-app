@@ -38,8 +38,9 @@ import engine  # noqa: E402
 import logos  # noqa: E402
 import reels_studio  # noqa: E402
 import video_editor  # noqa: E402
-from api import (analysis_routes, cover_routes, director_fx, features, longform_routes, memory_routes,  # noqa: E402
-                 preflight_routes, project_store, split_routes, vidiq_routes, voice_routes)
+from api import (analysis_routes, autofix_routes, cover_routes, director_fx, features, job_store, longform_routes,  # noqa
+                 memory_routes, preflight_routes, project_history, project_store, rescue_routes, spend_ledger,
+                 split_routes, vidiq_routes, viewer_routes, voice_routes)
 import contextlib  # noqa: E402
 
 DATA = accounts.DATA_DIR
@@ -50,7 +51,7 @@ AI_PLANS = ("premium", "admin")
 
 app = FastAPI(title="Reels montavimo studija API", version="1.0", docs_url="/api/docs",
               openapi_url="/api/openapi.json", redoc_url=None)
-_jobs = {}
+_jobs = job_store.restore()  # 🛟 serveriui persikrovus – nebaigti darbai matomi kaip nutrūkę (su etapu)
 _jobs_lock = threading.Lock()
 _pool = ThreadPoolExecutor(max_workers=int(os.environ.get("REELS_API_WORKERS", "2")))
 
@@ -1510,6 +1511,7 @@ def _save(user, proj):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(proj, f, ensure_ascii=False)
         os.replace(tmp, os.path.join(d, "project.json"))
+        project_history.autosave(d, proj)  # 🛟 automatinė versija (retai, tik kai montažas pasikeitė)
 
 
 @contextlib.contextmanager
@@ -2124,6 +2126,7 @@ def _job_update(jid, **kw):
         raise JobCancelled()
     with _jobs_lock:
         _jobs[jid].update(kw)
+        job_store.track(_jobs[jid])
 
 
 def _finish_cancelled(jid):
@@ -2142,6 +2145,8 @@ def _run_job(jid, user, pid, kind, quick, words):
         left = _user_info(user["username"])["minutes_left"]
         if client is not None and proj["settings"]["subtitles"] and left is not None and left <= 0:
             client = None  # minutės baigėsi – titrai be AI atpažinimo
+        if client is not None and spend_ledger.over_budget(user["username"], proj):
+            client = None  # 💶 viršytų projekto išlaidų ribą – titrai be AI atpažinimo
         vo_path, vo_key = None, None
         vo = dict(proj["settings"].get("voiceover") or {})
         vo["voice"] = _voice_for(vo.get("voice"))
@@ -2182,8 +2187,9 @@ def _run_job(jid, user, pid, kind, quick, words):
                                                                             3)), vo_path=vo_path,
                                   glossary=memory_routes.glossary(user))
             proj["prep_vo"] = vo_key
-            if prep["analysis"].get("subtitle_mode") in ("voice", "translated"):
-                accounts.add_minutes_for(user["username"], prep["analysis"]["info"]["duration"] / 60)
+            if prep["analysis"].get("subtitle_mode") in ("voice", "translated"):  # 💶 vieną kartą tam pačiam darbui
+                spend_ledger.charge_transcription(user["username"], pid, proj, vo_key,
+                                                  prep["analysis"]["info"]["duration"], jid if kind == "prepare" else "")
             _save_prep(user, proj, prep)
             proj["prep_ai"] = client is not None
             with _update(user, pid) as cur:  # tik paruošimo laukai – tuo metu išsaugoti kiti pakeitimai lieka
@@ -2451,7 +2457,7 @@ def _start(user, pid, kind, quick, words, runner=None):
             raise HTTPException(429, "Palaukite, kol baigsis ankstesnis video (arba sustabdykite jį)")
         jid = uuid.uuid4().hex[:12]
         _jobs[jid] = {"id": jid, "user": user["username"], "project": pid, "kind": kind, "status": "queued",
-                      "progress": 0.0, "message": "Eilėje…", "created": time.time(), "result": None}
+                      "progress": 0.0, "message": "Eilėje…", "created": time.time(), "result": None, "quick": quick}
 
     def run():
         if jid in _cancelled:
@@ -3378,8 +3384,10 @@ def _cover_src(proj, prep):
 
 
 for _routes in (voice_routes, split_routes, analysis_routes, cover_routes, vidiq_routes,  # 🎙 📊 🪟 🖼 🔗 vidIQ
-                memory_routes, longform_routes, preflight_routes):                  # 🧠 ✂ ✅
+                memory_routes, longform_routes, preflight_routes, viewer_routes, autofix_routes,  # 🧠 ✂ ✅ 👁 🔧
+                rescue_routes):                                                                     # 🛟 💶
     _routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD, ai=lambda u: openai_client(u),
                      prep=_load_prep, secret=_secret, update=_update,
-                     jobs={"start": _start, "update": _job_update, "cancelled": _finish_cancelled, "Cancelled": JobCancelled},
+                     jobs={"start": _start, "update": _job_update, "cancelled": _finish_cancelled, "Cancelled": JobCancelled,
+                           "run": _run_job, "table": _jobs, "lock": _jobs_lock},
                      create=lambda u, title, settings: create_project(NewProject(title=title, settings=settings), u))

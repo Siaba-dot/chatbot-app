@@ -12,6 +12,8 @@ import Timeline from "./studio/Timeline.jsx";
 import ClipInspector from "./studio/ClipInspector.jsx";
 import ExportPanel, { useShare, ver } from "./studio/ExportPanel.jsx";
 import * as P from "./studio/Panels.jsx";
+import ViewerMode from "./viewer/ViewerMode.jsx";
+import { JobBanner, VersionsDialog, readLocal, saveLocal } from "./rescue/Rescue.jsx";
 
 // Bendrinis / tuščias pavadinimas – rodom pasiūlymą įrašyti savo (o ne „Naujas Reels“)
 const GENERIC_TITLE = /^\s*(naujas reels|be pavadinimo|untitled)?\s*$/i;
@@ -60,6 +62,10 @@ export default function Editor({ id, user, onLogout }) {
   const [trimming, setTrimming] = useState(null);  // karpomas įrašas
   const [sounding, setSounding] = useState(null);  // kadras, kuriam renkamas garsas
   const [autoplay, setAutoplay] = useState(false);  // groti tik ką tik sukurtą peržiūrą
+  const [viewerOpen, setViewerOpen] = useState(false);  // žiūrovo režimas (viewer/*)
+  const [versionsOpen, setVersionsOpen] = useState(false);  // versijų istorija (rescue/*)
+  const [failed, setFailed] = useState(null);               // nutrūkęs ar nepavykęs darbas su diagnoze
+  const [resuming, setResuming] = useState(false);
   const [fmtJob, setFmtJob] = useState(null);        // 📐 kiti formatai kuriami fone (po pagrindinio video)
   const fmtWatch = useRef("");
 
@@ -70,8 +76,43 @@ export default function Editor({ id, user, onLogout }) {
       setOpts(o);
       setLines(p.line_texts || (p.lines || []).map(l => l[2]));
       if (p.outputs && p.outputs.final) setShow("final");
+      const local = readLocal(id);  // pakeitimai, kurių nespėta išsiųsti (nutrūko ryšys, užsidarė naršyklė)
+      if (local) {
+        setS({ ...p.settings, ...local });
+        pending.current = { ...local, ...pending.current };
+        flushSettings().then(() => setToast("Atkurti neišsaugoti pakeitimai"), () => {});
+      }
+      return api(`/projects/${id}/jobs/last`).then(({ job: j }) => {
+        if (!j) return;
+        if (j.status === "queued" || j.status === "running") attachJob(j);  // darbas tęsiasi serveryje – rodom eigą
+        else if (j.diagnosis && sessionStorage.getItem("seen_job_" + j.id) !== "1") setFailed(j);
+      });
     }).catch(e => setError(e.message));
-  }, [id]);
+    const online = () => { if (Object.keys(pending.current).length) flushSettings().catch(() => {}); };
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, [id]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function attachJob(j) {
+    setJob(j);
+    try {
+      await waitJob(j.id, setJob);
+      const p = await api("/projects/" + id);
+      setProj(p); setS(p.settings);
+      if (j.kind === "render") setShow(j.quick ? "preview" : "final");
+      setToast(j.kind === "render" ? "Video paruoštas" : "Darbas baigtas");
+    } catch (e) {
+      if (e.status !== 499) api(`/projects/${id}/jobs/last`).then(r => (r.job && r.job.diagnosis ? setFailed(r.job) : setError(e.message)), () => setError(e.message));
+    } finally { setJob(null); }
+  }
+  async function resumeJob() {
+    setResuming(true);
+    try {
+      const j = await api(`/jobs/${failed.id}/resume`, { method: "POST" });
+      setFailed(null);
+      attachJob(j);
+    } catch (e) { setError(e.message); } finally { setResuming(false); }
+  }
 
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(""), 2600); return () => clearTimeout(t); } }, [toast]);
 
@@ -100,9 +141,11 @@ export default function Editor({ id, user, onLogout }) {
         if (patch.fx_items && np.settings && !pending.current.fx_items) setS(x => ({ ...x, fx_items: np.settings.fx_items }));  // serverio trukmės
         if (!np.prepared) setLines(null);
         setSaved(n => n + 1);
-        if (saveChain.current === p && !Object.keys(pending.current).length) setSaveState("saved");
+        if (saveChain.current === p && !Object.keys(pending.current).length) { setSaveState("saved"); saveLocal(id, null); }
       }, e => {
         pending.current = { ...patch, ...pending.current };  // neprarandam – bus išsiųsta kartojant
+        saveLocal(id, pending.current);
+        if (!navigator.onLine || !e.status) { setSaveState("offline"); throw e; }  // grįžus ryšiui išsiųsim (online)
         setSaveState("error");
         setError("Nepavyko išsaugoti nustatymų: " + e.message);
         throw e;
@@ -124,6 +167,7 @@ export default function Editor({ id, user, onLogout }) {
   function set(patch) {
     setS(prev => ({ ...prev, ...patch }));
     pending.current = { ...pending.current, ...patch };
+    saveLocal(id, pending.current);  // ir įrenginyje – jei nutrūktų ryšys ar užsidarytų naršyklė
     setSaveState("saving");
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => flushSettings().catch(() => {}), 450);
@@ -452,7 +496,8 @@ export default function Editor({ id, user, onLogout }) {
       <StudioBar proj={proj} user={user} saveState={saveState} onRetrySave={() => flushSettings().catch(() => {})} job={job} hasClips={hasClips}
         title={GENERIC_TITLE.test(proj.title) ? "" : proj.title} onRename={rename}
         onPreview={() => run("preview")} onExport={exportVideo} onStop={stopJob} onDelete={removeProject} onLogout={onLogout}
-        inspectorOpen={inspectorOpen && !focus} previewReady={!!out.preview}
+        inspectorOpen={inspectorOpen && !focus} previewReady={!!out.preview} onViewer={user.features && user.features.ziurovas === false ? null : () => setViewerOpen(true)}
+        onVersions={() => setVersionsOpen(true)}
         toggleInspector={() => { if (focus) { setFocus(false); setInspectorOpen(true); } else setInspectorOpen(!inspectorOpen); }} />
 
       <ToolRail tool={tool} onTool={onTool} hasClips={hasClips} marks={marks} collapsed={railMin}
@@ -503,6 +548,13 @@ export default function Editor({ id, user, onLogout }) {
              onChange={e => { addFiles([...e.target.files], true); e.target.value = ""; }} />
 
       <Toast>{toast}</Toast>
+      {failed && <div className="rescue-float"><JobBanner job={failed} busy={resuming} onResume={resumeJob}
+        onClose={() => { sessionStorage.setItem("seen_job_" + failed.id, "1"); setFailed(null); }} /></div>}
+      {versionsOpen && <VersionsDialog id={id} user={user} onClose={() => setVersionsOpen(false)} onToast={setToast}
+                                       onProject={p => { setProj(p); setS(p.settings); setLines(null); setSaved(n => n + 1); }} />}
+      {viewerOpen && <ViewerMode id={id} proj={proj} user={user} onClose={() => setViewerOpen(false)}
+                                 onProject={p => { setProj(p); setS(p.settings); setSaved(n => n + 1); }}
+                                 onRender={() => run("final")} onOpenTool={openTool} />}
       {trimming && <Trimmer id={id} clip={trimming} onClose={() => setTrimming(null)} setError={setError}
                             opts={opts} projLines={proj.prepared ? proj.lines : null} lineTexts={lines}
                             span={(proj.clip_spans || {})[trimming.id]} onSaveLines={saveLines}

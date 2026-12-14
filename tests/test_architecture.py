@@ -17,9 +17,11 @@ LAYERS = {
     "video_editor": 0, "scripts": 0, "style": 0, "geom": 0,
     "animations": 1, "accents": 1, "aim": 1, "vidiq": 1, "bgswap": 1, "analyzer": 1, "logos": 1, "aitheme": 1, "screenfx": 1, "officefx": 1, "splitbg": 1, "fxpack": 1, "automontage": 1,
     "studio_memory": 1, "longform": 1, "preflight": 1,
+    "viewer_zones": 1, "viewer_scan": 1, "viewer_report": 1, "viewer_ai": 1, "autofix": 1, "context_check": 1,
+    "cost_estimate": 1,
     "reels_studio": 2,
     "engine": 3,
-    "accounts": 4, "split_routes": 4, "analysis_routes": 4, "director_fx": 4, "cover_routes": 4, "vidiq_routes": 4, "voice_routes": 4, "features": 4, "memory_routes": 4, "longform_routes": 4, "preflight_routes": 4, "uploads": 4, "project_store": 4, "clips_ui": 4, "main": 4, "server": 4, "pages": 4,
+    "accounts": 4, "split_routes": 4, "analysis_routes": 4, "director_fx": 4, "cover_routes": 4, "vidiq_routes": 4, "voice_routes": 4, "features": 4, "memory_routes": 4, "longform_routes": 4, "preflight_routes": 4, "viewer_routes": 4, "autofix_routes": 4, "rescue_routes": 4, "job_store": 4, "project_history": 4, "spend_ledger": 4, "uploads": 4, "project_store": 4, "clips_ui": 4, "main": 4, "server": 4, "pages": 4,
     "make_music": 0, "make_backgrounds": 0,
 }
 FRAMEWORKS = {"streamlit", "fastapi", "starlette", "uvicorn"}

@@ -13,6 +13,7 @@
   --bg-2: #1A1C21;          /* pakeltas: mygtukai, kortelės, užvedus */
   --bg-3: #22252B;          /* paspaustas / pasirinktas antrinis */
   --bg-overlay: rgba(6, 7, 9, .72);
+  --phone-bezel: #17181B;   /* žiūrovo režimo telefono rėmas */
 
   /* ---- Linijos ---- */
   --border: #24272D;        /* skirtukai tarp zonų (dekoratyvūs) */
