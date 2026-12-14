@@ -1,7 +1,7 @@
 // Naudotojo meniu (avataras): planas, likusios minutės, administravimas, atsijungimas.
 // Bendras programos juostai ir studijos juostai.
 import React, { useState } from "react";
-import { Clock, Crown, FolderOpen, LogOut, Sparkles } from "lucide-react";
+import { Brain, Clock, Crown, FolderOpen, LogOut, Sparkles } from "lucide-react";
 import { useDismiss } from "./index.jsx";
 
 export function planNumbers(user) {
@@ -33,6 +33,9 @@ export default function UserMenu({ user, onLogout, children }) {
           </div>
           <div className="menu-sep" />
           <button type="button" role="menuitem" className="menu-item" onClick={() => go("")}><FolderOpen aria-hidden />Mano projektai</button>
+          {(user.features || {}).atmintis !== false && (
+            <button type="button" role="menuitem" className="menu-item" onClick={() => go("#/atmintis")}><Brain aria-hidden />Studijos atmintis</button>
+          )}
           {user.plan === "admin" && (
             <button type="button" role="menuitem" className="menu-item" onClick={() => go("#/admin")}><Crown aria-hidden />Klientai</button>
           )}

@@ -193,8 +193,9 @@ LANGUAGES = {"lt": "Lithuanian", "en": "English", "ru": "Russian", "pl": "Polish
 TRANSLATE_MODELS = ("gpt-4.1-mini", "gpt-4o-mini")
 
 
-def transcribe(path, client, language=None):
+def transcribe(path, client, language=None, prompt=None):
     """Atpažįsta kalbą per OpenAI Whisper (kalba nustatoma automatiškai, jei nenurodyta).
+    prompt – užuomina atpažinimui (teisingai rašomi vardai, terminai – 🧠 studijos atmintis).
 
     Grąžina (žodžiai [(žodis, pradžia, pabaiga)], sakiniai [(tekstas, pradžia, pabaiga)],
     atpažinta kalba – pvz. "english").
@@ -204,6 +205,8 @@ def transcribe(path, client, language=None):
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-vn", "-ac", "1",
                         "-ar", "16000", "-b:a", "48k", audio], check=True)
         kw = {"language": language} if language else {}
+        if prompt:
+            kw["prompt"] = prompt
         with open(audio, "rb") as f:
             res = client.audio.transcriptions.create(
                 model="whisper-1", file=f, response_format="verbose_json",
@@ -1202,7 +1205,7 @@ def concat_clips(paths, out_path, fmt="original", progress=None, image_duration=
 
 def analyze(path, remove_silence=True, noise_db=None, min_silence=0.5, padding=0.15, subtitles=False,
             client=None, language=None, subtitle_language="lt", subtitle_text="", translate_model=None,
-            protect=None, status=None):
+            protect=None, status=None, prompt=None):
     """1-as žingsnis: suranda, ką palikti (tylos kirpimas), ir paruošia titrų žodžius
     [(žodis, pradžia, pabaiga)] jau sumontuoto video laiko skalėje. Rezultatą galima
     peržiūrėti / pataisyti ir perduoti render_edit()."""
@@ -1232,7 +1235,7 @@ def analyze(path, remove_silence=True, noise_db=None, min_silence=0.5, padding=0
         audible = an is not None and an["loud"] > -60
         if client is not None and audible and (speech or not subtitle_text.strip()):
             say("Atpažįstu balsą titrams…")
-            words, segments, detected = transcribe(path, client, language)
+            words, segments, detected = transcribe(path, client, language, prompt)
             sub_mode = "voice"
             if subtitle_language and segments and not same_language(subtitle_language, detected):
                 say("Verčiu titrus…")
@@ -1262,7 +1265,7 @@ def media_duration(path):
 
 
 def analyze_voice(path, subtitles=True, client=None, language=None, subtitle_language="lt", subtitle_text="",
-                  translate_model=None, status=None):
+                  translate_model=None, status=None, prompt=None):
     """Įgarsinimo (atskiro balso failo) titrai: žodžiai [(žodis, pradžia, pabaiga)] balso laiko skalėje.
     Balsas atpažįstamas (OpenAI) arba įvestas tekstas išdėliojamas pagal kalbos intervalus."""
     say = status or (lambda msg: None)
@@ -1273,7 +1276,7 @@ def analyze_voice(path, subtitles=True, client=None, language=None, subtitle_lan
     audible = an is not None and an["loud"] > -60
     if client is not None and audible and not subtitle_text.strip():
         say("Atpažįstu įgarsinimo balsą titrams…")
-        words, segments, detected = transcribe(path, client, language)
+        words, segments, detected = transcribe(path, client, language, prompt)
         mode = "voice"
         if subtitle_language and segments and not same_language(subtitle_language, detected):
             say("Verčiu titrus…")

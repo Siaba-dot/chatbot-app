@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api, fileUrl } from "./api.js";
 import AdminKey from "./AdminKey.jsx";
-import { Clapperboard, Pencil, Plus, Trash2 } from "lucide-react";
+import { Clapperboard, Pencil, Plus, Scissors, Trash2 } from "lucide-react";
 import { Button, EmptyState, ErrorAlert, IconButton } from "./ui/index.jsx";
 import { SiteFooter, usePublic } from "./Landing.jsx";
 
@@ -77,6 +77,10 @@ export default function Projects({ user, onUserChange }) {
           <div className="hint">Visi jūsų video išsaugomi čia.</div>
         </div>
         <span className="spacer" />
+        {user && (user.features || {}).iskarpos !== false && (
+          <Button icon={Scissors} onClick={() => (window.location.hash = "#/iskarpos")} disabled={busy}
+                  tip="Iš webinaro ar pokalbio – keli trumpi Reels">Iš ilgo video</Button>
+        )}
         <Button variant="primary" icon={Plus} onClick={newProject} disabled={busy}>Naujas Reels</Button>
       </div>
       <ErrorAlert onClose={() => setError("")}>{error}</ErrorAlert>
@@ -121,15 +125,17 @@ export default function Projects({ user, onUserChange }) {
       <div className="grid-projects" style={{ marginTop: 24 }}>
         {(list || []).map(p => {
           const fin = p.outputs && p.outputs.final;
+          const href = (p.longform ? "#/iskarpos/" : "#/p/") + p.id;  // ilgas įrašas – atidaromas atkarpų sąrašas
           return (
             <div className="proj" key={p.id} role="link" tabIndex={0} aria-label={`Atidaryti „${p.title}“`}
-                 onClick={() => (window.location.hash = "#/p/" + p.id)}
-                 onKeyDown={e => e.key === "Enter" && (window.location.hash = "#/p/" + p.id)}>
+                 onClick={() => (window.location.hash = href)}
+                 onKeyDown={e => e.key === "Enter" && (window.location.hash = href)}>
               <div className="thumb" style={fin && fin.cover
                 ? { backgroundImage: `url(${fileUrl(`/projects/${p.id}/files/cover.jpg`, "&v=" + fin.at)})` } : {}}>
                 {!(fin && fin.cover) && <Clapperboard aria-hidden />}
               </div>
               {fin && <span className="pill badge">Paruošta</span>}
+              {p.longform && <span className="pill neutral badge">Ilgas įrašas</span>}
               <div className="actions">
                 <IconButton icon={Pencil} label="Pervadinti" size="sm" onClick={e => rename(e, p)} />
                 <IconButton icon={Trash2} label="Ištrinti" size="sm" danger onClick={e => remove(e, p)} />

@@ -27,6 +27,7 @@ import reels_studio
 import officefx
 import screenfx
 import splitbg
+import studio_memory
 import video_editor
 from automontage import JCUT
 import accents
@@ -812,9 +813,10 @@ def source_for_format(clips, settings, workdir, fmt, vo_path=None, progress=None
     return src
 
 
-def prepare(clips, settings, workdir, client=None, status=None, progress=None, vo_path=None):
+def prepare(clips, settings, workdir, client=None, status=None, progress=None, vo_path=None, glossary=None):
     """Sujungia medžiagą, suranda pauzes, atpažįsta kalbą (titrai). Grąžina prep žodyną (JSON-draugišką).
-    vo_path – įgarsinimas: tada pauzės nekerpamos, o titrai daromi iš įgarsinimo (jo laiko skalė)."""
+    vo_path – įgarsinimas: tada pauzės nekerpamos, o titrai daromi iš įgarsinimo (jo laiko skalė).
+    glossary – 🧠 studijos atminties žodynas: užuomina atpažinimui ir pataisymai atpažintiems žodžiams."""
     s = settings_with_defaults(settings)
     say = status or (lambda m: None)
     prog = progress or (lambda p: None)
@@ -834,11 +836,15 @@ def prepare(clips, settings, workdir, client=None, status=None, progress=None, v
     analysis = video_editor.analyze(src, remove_silence=s["remove_silence"] and not vo_path,
                                     subtitles=s["subtitles"] and not vo_path,
                                     client=client, subtitle_language=s["subtitle_language"],
-                                    subtitle_text=s["subtitle_text"], protect=protect, status=say)
+                                    subtitle_text=s["subtitle_text"], protect=protect, status=say,
+                                    prompt=studio_memory.whisper_prompt(glossary) or None)
     if vo_path:  # titrai iš įgarsinimo: AI atpažįsta tikslius laikus, be AI – žinomas tekstas pagal pauzes
         words, mode = video_editor.analyze_voice(vo_path, s["subtitles"], client, None, s["subtitle_language"],
-                                                 "" if client is not None else s["voiceover"]["text"], status=say)
+                                                 "" if client is not None else s["voiceover"]["text"], status=say,
+                                                 prompt=studio_memory.whisper_prompt(glossary) or None)
         analysis["words"], analysis["subtitle_mode"] = words, mode
+    if glossary and analysis.get("subtitle_mode") in ("voice", "translated"):  # atpažinti žodžiai – ne įvestas tekstas
+        analysis["words"], analysis["glossary_fixes"] = studio_memory.apply(analysis["words"], glossary)
     prog(1.0)
     keep = analysis.get("keep") or [(0.0, analysis["info"]["duration"])]
 

@@ -225,3 +225,82 @@ video:fullscreen, video:-webkit-full-screen { object-fit: contain; background: #
   display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
 .vidiq-line { display: flex; gap: var(--sp-2); align-items: flex-start; }
 .vidiq-line svg { flex: none; margin-top: 3px; }
+
+/* ---------- Patikra prieš publikuojant (studio/Preflight.jsx) ---------- */
+.preflight h3 { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-md); }
+.preflight h3 svg { width: 16px; height: 16px; color: var(--text-2); }
+.pf-summary { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.pf-summary.ok { background: var(--success-soft); color: var(--success); }
+.pf-summary.warn { background: var(--accent-soft); color: var(--accent-text); }
+.pf-summary.fail { background: var(--danger-soft); color: var(--danger); }
+.pf-list { display: grid; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.pf-item { display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-md); background: var(--bg-2); }
+.pf-item > svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.pf-item.ok > svg { color: var(--success); }
+.pf-item.info > svg { color: var(--text-3); }
+.pf-item.warn > svg { color: var(--accent-text); }
+.pf-item.fail > svg { color: var(--danger); }
+.pf-body { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: var(--fs-sm); }
+.pf-body b { font-weight: var(--fw-medium); }
+.pf-item .btn { flex: none; }
+
+/* ---------- Studijos atmintis (Memory.jsx) ---------- */
+.memory .mem-section { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-5); }
+.mem-section h3 { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); }
+.mem-section h3 > svg { width: 18px; height: 18px; color: var(--accent-text); }
+.mem-list { display: grid; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.mem-row { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--h-lg); padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-md); background: var(--bg-2); }
+.mem-row.is-pending .mem-pair { color: var(--text-2); }
+.mem-row .switch { flex: none; width: 150px; padding: 0; background: transparent; }
+.mem-row .hint { flex: none; }
+.mem-pair { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); overflow-wrap: anywhere; }
+.mem-pair s { color: var(--text-3); }
+.mem-pair svg { flex: none; width: 14px; height: 14px; color: var(--text-3); }
+.mem-rule { flex: 1; min-width: 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
+.mem-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--sp-3); align-items: end; }
+.mem-form.one { grid-template-columns: 1fr auto; }
+.mem-form .field { margin: 0; }
+.mem-tags { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.mem-tags li { padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); background: var(--bg-2); font-size: var(--fs-sm); color: var(--text-2); }
+.memory .empty-state { padding: var(--sp-4) 0; }
+.dir-keep { float: right; margin: -2px -6px 0 var(--sp-2); }
+
+/* ---------- Ilgas video → keli Reels (Longform.jsx) ---------- */
+.lf-setup { display: grid; gap: var(--sp-4); max-width: 640px; }
+.lf-setup .field { margin: 0; }
+.lf-drop { display: grid; justify-items: center; gap: var(--sp-1); padding: var(--sp-6) var(--sp-4); border: 1px dashed var(--border-control);
+  border-radius: var(--r-lg); background: var(--bg-0); cursor: pointer; text-align: center; transition: border-color var(--dur-fast) var(--ease); }
+.lf-drop:hover, .lf-drop:focus-within { border-color: var(--accent); }
+.lf-drop > svg { width: 28px; height: 28px; color: var(--text-2); }
+.lf-drop.has-file > svg { color: var(--accent-text); }
+.lf-drop b { overflow-wrap: anywhere; }
+.lf-progress { display: grid; gap: var(--sp-2); }
+.lf-mode { margin: 0 0 var(--sp-4); }
+.lf-layout { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+.lf-player { position: sticky; top: var(--sp-4); border-radius: var(--r-lg); overflow: hidden; background: #000; }
+.lf-player video { display: block; width: 100%; max-height: 70dvh; object-fit: contain; }
+.lf-list { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.lf-item { display: flex; gap: var(--sp-3); align-items: flex-start; padding: var(--sp-3); border: 1px solid var(--border);
+  border-radius: var(--r-lg); background: var(--bg-1); }
+.lf-item.on { border-color: var(--accent); }
+.lf-check { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; padding: 0;
+  border: 1px solid var(--border-control); border-radius: var(--r-sm); background: var(--bg-0); color: var(--text-on-accent); cursor: pointer; }
+.lf-item.on .lf-check { border-color: var(--accent); background: var(--accent); }
+.lf-check svg { width: 14px; height: 14px; }
+.lf-check:disabled { opacity: .45; cursor: not-allowed; }
+.lf-body { flex: 1; min-width: 0; display: grid; gap: var(--sp-1); }
+.lf-hook { font-size: var(--fs-sm); color: var(--accent-text); }
+.lf-text { margin: 0; font-size: var(--fs-sm); color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lf-actions { flex: none; display: grid; gap: var(--sp-2); justify-items: end; }
+.lf-foot { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-5); }
+.lf-made { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: center; margin-top: var(--sp-2); }
+@media (max-width: 760px) {
+  .lf-layout { grid-template-columns: minmax(0, 1fr); }
+  .lf-player { position: static; max-width: 260px; justify-self: center; }
+  .lf-item { flex-wrap: wrap; }
+  .lf-actions { width: 100%; grid-auto-flow: column; justify-content: start; }
+  .mem-form, .mem-form.one { grid-template-columns: minmax(0, 1fr); }
+  .mem-row { flex-wrap: wrap; padding: var(--sp-2) var(--sp-3); }
+  .mem-row .switch { width: auto; }
+}

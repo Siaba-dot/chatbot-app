@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Archive, Copy, Download, History, Image as ImageIcon, LoaderCircle, RefreshCw, Share2, Upload, Video } from "lucide-react";
 import { fileUrl } from "../api.js";
 import CoverPicker from "../CoverPicker.jsx";
+import Preflight from "./Preflight.jsx";
 import { Button, EmptyState } from "../ui/index.jsx";
 
 // failo versija adrese: naujas video ar perkurtas viršelis – naujas adresas (naršyklė neima senos kopijos)
@@ -91,7 +92,8 @@ export function useShare({ id, proj, format, setToast, setError }) {
   return { sharing, publishTo, shareVideo, copyCaption };
 }
 
-export default function ExportPanel({ id, proj, s, busy, hasClips, fmtJob, share, onRender, setProj, setError, setToast }) {
+export default function ExportPanel({ id, proj, s, user, busy, hasClips, fmtJob, share, onRender, onSettings, onOpenTool,
+                                     setProj, setError, setToast }) {
   const [coverOpen, setCoverOpen] = useState(false);
   const fin = (proj.outputs || {}).final;
 
@@ -148,6 +150,11 @@ export default function ExportPanel({ id, proj, s, busy, hasClips, fmtJob, share
       </div>
       {formats.length > 1 && (
         <a className="btn" href={fileUrl(`/projects/${id}/files/visi_formatai.zip`, "&download=1&v=" + ver(fin))}><Archive aria-hidden />Atsisiųsti visus (ZIP)</a>
+      )}
+
+      {(user.features || {}).patikra !== false && (
+        <Preflight key={fin.at} id={id} proj={proj} busy={busy} onSettings={onSettings} onOpenTool={onOpenTool}
+                   onRender={onRender} setError={setError} />
       )}
 
       {!CAN_SHARE && (

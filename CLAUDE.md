@@ -18,7 +18,7 @@ Tai tikrina `tests/test_architecture.py`.
 | Sl. | Paskirtis | Moduliai |
 |---|---|---|
 | 0 | Pagrindas: ffmpeg įrankiai, tekstai, stilius, geometrija | `video_editor.py`, `scripts.py`, `style.py`, `geom.py` |
-| 1 | Efektai ir analizė (vienas efektas = viena vieta) | `animations.py`, `accents.py`, `aim.py`, `fxpack.py`, `automontage.py`, `screenfx.py`, `officefx.py`, `splitbg.py`, `bgswap.py`, `logos.py`, `aitheme.py`, `analyzer.py`, `vidiq.py` |
+| 1 | Efektai ir analizė (vienas efektas = viena vieta) | `animations.py`, `accents.py`, `aim.py`, `fxpack.py`, `automontage.py`, `screenfx.py`, `officefx.py`, `splitbg.py`, `bgswap.py`, `logos.py`, `aitheme.py`, `analyzer.py`, `vidiq.py`, `studio_memory.py`, `longform.py`, `preflight.py` |
 | 2 | Galutinio video sudėjimas (ffmpeg grafas) | `reels_studio.py` |
 | 3 | Darbų eiga: paruošimas → montažas → efektai → rezultatas | `engine.py` |
 | 4 | Sąsajos: HTTP API ir senoji Streamlit studija | `api/server.py`, `api/*_routes.py`, `api/uploads.py`, `accounts.py`, `clips_ui.py`, `main.py`, `pages/` |
@@ -33,6 +33,12 @@ Taisyklės:
 - `server.py` arti eilučių ribos – nauji adresai keliami į `api/<sritis>_routes.py` su `register(app, current_user, …)`
   (pvz. `voice_routes`, `split_routes`, `analysis_routes`, `cover_routes`, `vidiq_routes`); serverio funkcijos perduodamos parametrais, ne importu.
 - Žinoma techninė skola surašyta `KNOWN_DEBT`. Jos **negalima didinti**, o sutvarkytą reikia išbraukti.
+- Atskirai išjungiamos funkcijos – `api/features.py` (`REELS_FEATURES_OFF=atmintis,iskarpos,patikra`). Išjungta funkcija
+  grąžina 404, o naršyklė jos nerodo (`/api/me` → `features`). Nauja didelė funkcija įrašoma ten pat.
+- Studijos atmintis (`studio_memory.py`, `api/memory_routes.py`): kalbos atpažinimas visada gauna vartotojo žodyną
+  (`memory_routes.glossary(user)` → `engine.prepare(glossary=…)`), AI režisierius – jo taisykles. Naujas atpažinimo
+  kelias turi elgtis taip pat.
+- Ilgas video → Reels: `REELS_LONGFORM_MAX_MIN` (numatyta 60). Ne daugiau nei ~65 – Whisper failo riba 25 MB (48 kbps garsas).
 - `web/src` neturi verslo logikos (kainų, limitų, teisių). Viską sprendžia serveris, o naršyklė tik rodo.
 
 ## 2. Kodo rašymas
