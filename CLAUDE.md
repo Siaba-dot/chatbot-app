@@ -64,6 +64,7 @@ Taisyklės:
 - Vartotojo klaidos – aiškiu lietuvišku tekstu (`HTTPException(400, "…")`). Vidiniai keliai, raktai ir ffmpeg komandos vartotojui nerodomi.
 - Konfigūracija – per aplinkos kintamuosius (`REELS_*`), ne įrašyta kode.
 - ffmpeg grafuose šaka negali laukti to paties vaizdo ateities kadrų (žr. `fxpack._lead`), kitaip ffmpeg kaupia kadrus atmintyje (OOM).
+- 3D efektų kadrai – tik per `frame_io` (`grab` / `reader` / `encoder`): klaida rašoma į žurnalą `reels.fx` (komanda, returncode, stderr, vaizdo trukmė). Efektų laikai tikrinami pagal TIKRĄJĄ vaizdo trukmę (`frame_io.video_end`, ne konteinerio ar įgarsinimo) – `fxpack.fit_plan`; vieno efekto klaida nestabdo montažo (`apply_spins(failed=…)`), o AI režisierius efektą patvirtina tik po peržiūros (`director_fx.render_note`).
 
 ## 3. Saugumas – privaloma kiekvienai naujai funkcijai
 

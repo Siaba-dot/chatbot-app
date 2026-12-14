@@ -20,6 +20,7 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+import frame_io
 import officefx
 from accents import ease, persp, rot, warp
 
@@ -403,12 +404,8 @@ def render(src, t, it, out_path, W, H, fps=30, dur=None):
     d = float(dur or it.get("dur") or LEN[it["kind"]])
     n = max(2, round(d * fps))
     draw = DRAW[it["kind"]](it, W, H, n, fps)
-    rd = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", src, "-t", f"{d:.3f}", "-vf",
-                           f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}",
-                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
-    wr = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
-                           "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
-                           "-pix_fmt", "yuv420p", out_path], stdin=subprocess.PIPE)
+    rd = frame_io.reader(src, t, d, W, H, fps)
+    wr = frame_io.encoder(out_path, W, H, fps, 17)
     fsz, i = W * H * 3, 0
     try:
         while i < n:
@@ -418,11 +415,10 @@ def render(src, t, it, out_path, W, H, fps=30, dur=None):
             wr.stdin.write(draw(Image.frombytes("RGB", (W, H), raw), i / (n - 1)).convert("RGB").tobytes())
             i += 1
     finally:
-        rd.stdout.close()
-        rd.wait()
-        wr.stdin.close()
-    if wr.wait() != 0 or i == 0:
-        raise RuntimeError("Nepavyko sukurti 3D ekrano efekto")
+        try:
+            frame_io.close_reader(rd, i, "3D ekrano efektui")
+        finally:
+            frame_io.close_encoder(wr, "3D ekrano efekto")
     return out_path
 
 

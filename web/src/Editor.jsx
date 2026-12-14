@@ -292,7 +292,8 @@ export default function Editor({ id, user, onLogout }) {
         await flushLines().catch(e => { throw new Error("Titrų išsaugoti nepavyko: " + e.message); });  // video nekuriamas, tekstas lieka
         const j = await api(`/projects/${id}/render`, { method: "POST", body: { quick: kind === "preview" } });
         setJob(j);
-        await waitJob(j.id, setJob);
+        const done = await waitJob(j.id, setJob);
+        if (done.result && done.result.fx_message) setError(done.result.fx_message);  // 3D efektas perkeltas / nepavyko
         setAutoplay(kind === "preview");
         setShow(kind === "preview" ? "preview" : "final");
         if (kind === "final") { setToast("Video paruoštas"); openTool("export"); }

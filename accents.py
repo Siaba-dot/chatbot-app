@@ -16,12 +16,12 @@ Rūšys:
 import math
 import os
 import re
-import subprocess
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 import aim
+import frame_io
 import video_editor
 
 KINDS = {
@@ -229,14 +229,7 @@ def card_sprite(text, width, color):
 
 # ---------- garsas, kadrai ----------
 def _frames(src, t, d, W, H, fps):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", src, "-t", f"{d:.3f}", "-vf",
-                          f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}",
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
-    fsz = W * H * 3
-    out = [raw[i:i + fsz] for i in range(0, len(raw) - fsz + 1, fsz)]
-    if not out:
-        raise RuntimeError("Nepavyko paimti kadrų akcentui")
-    return out
+    return frame_io.grab(src, t, d, W, H, fps, what="akcentui")
 
 
 # ---------- rūšių piešimas: f(kadras, u, būsena) -> kadras ----------
@@ -781,16 +774,11 @@ def render(src, t, it, out_path, W, H, fps=30, dur=None, draw_fn=None):
     frames = _frames(src, t, d, W, H, fps)[:n]
     n = len(frames)
     draw = (draw_fn or DRAW[it["kind"]])(it, W, H, frames, n, fps)
-    proc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
-                             "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
-                             "-pix_fmt", "yuv420p", out_path], stdin=subprocess.PIPE)
+    proc = frame_io.encoder(out_path, W, H, fps, 17)
     for i, raw in enumerate(frames):
         fr = Image.frombytes("RGB", (W, H), raw)
         proc.stdin.write(draw(fr, i / max(1, n - 1)).tobytes())
-    proc.stdin.close()
-    if proc.wait() != 0:
-        raise RuntimeError("Nepavyko sukurti 3D akcento")
-    return out_path
+    return frame_io.close_encoder(proc, "3D akcento")
 
 
 def sfx(it, t, d):
