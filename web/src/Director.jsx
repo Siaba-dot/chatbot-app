@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
+import { BookmarkCheck, BookmarkPlus } from "lucide-react";
 import { api, waitJob } from "./api.js";
+import { IconButton } from "./ui/index.jsx";
 
 // 💬 AI režisierius: klientas rašo, ką pakeisti – AI pats atlieka pakeitimus ir sukuria naują peržiūrą.
 const IDEAS = [
@@ -22,8 +24,17 @@ export default function Director({ id, user, busyJob, onChanged, onAiScene, setE
   const [busy, setBusy] = useState(false);
   const [left, setLeft] = useState(null);
   const [props, setProps] = useState([]);
+  const [kept, setKept] = useState({});  // žinutės, įsimintos kaip taisyklės (studijos atmintis)
   const box = useRef(null);
   const ok = !!user.ai;
+  const canRemember = (user.features || {}).atmintis !== false;
+
+  async function remember(i, text) {
+    try {
+      await api("/memory/rules", { method: "POST", body: { text, source: "director" } });
+      setKept(k => ({ ...k, [i]: true }));
+    } catch (e) { setError(e.message); }
+  }
 
   useEffect(() => {
     if (!ok) return;
@@ -70,6 +81,11 @@ export default function Director({ id, user, busyJob, onChanged, onAiScene, setE
             {!msgs.length && <div className="hint">Pvz.: „Antra scena nuobodi – įdėk ką nors gyvesnio“, „Titrus padaryk kaip kino anonse“, „Balsas tegul būna vyriškas“, „Ties 5 sekunde pridėk dūžtantį ekraną“. Efektai dedami ant jūsų video – originalas lieka.</div>}
             {msgs.map((m, i) => (
               <div key={i} className={"dir-msg " + m.role}>{m.text}
+                {m.role === "user" && canRemember && (
+                  <IconButton icon={kept[i] ? BookmarkCheck : BookmarkPlus} size="sm" className="dir-keep" on={!!kept[i]}
+                              label={kept[i] ? "Įsiminta – galios visuose projektuose" : "Įsiminti kaip taisyklę visiems projektams"}
+                              disabled={!!kept[i]} onClick={() => remember(i, m.text)} />
+                )}
                 {m.done && m.done.length > 0 && <div className="dir-done">{m.done.map((d, k) => <div key={k}>{d}</div>)}</div>}
               </div>
             ))}

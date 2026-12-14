@@ -114,6 +114,13 @@ export default function Editor({ id, user, onLogout }) {
     pending.current = { ...pending.current, ...patch };
     return flushSettings();
   }
+  async function saveStyle() {  // studijos atmintis: šio projekto stilius – naujų projektų pradžia
+    try {
+      await saveSettingsNow({});
+      await api(`/projects/${id}/memory/style`, { method: "PUT" });
+      setToast("Stilius įsimintas – juo prasidės nauji projektai");
+    } catch (e) { setError(e.message); }
+  }
   function set(patch) {
     setS(prev => ({ ...prev, ...patch }));
     pending.current = { ...pending.current, ...patch };
@@ -357,7 +364,10 @@ export default function Editor({ id, user, onLogout }) {
     setLines(next);
     const p = linesSaving.current.catch(() => {})
       .then(() => api(`/projects/${id}/lines`, { method: "PUT", body: { lines: next } }))
-      .then(setProj);
+      .then(p => {  // studijos atmintis: pasikartojęs pataisymas įsimintas – kitą kartą bus ištaisyta automatiškai
+        setProj(p);
+        if (p.learned && p.learned.length) setToast("Studija įsiminė: " + p.learned.join(", "));
+      });
     p.catch(e => setError("Titrų išsaugoti nepavyko: " + e.message));
     linesSaving.current = p;
     return p;
@@ -426,7 +436,7 @@ export default function Editor({ id, user, onLogout }) {
     busy, hasClips, out, run, setJob, setError, setToast, tileUrl, previewVideo, seek, bump: () => setSaved(n => n + 1),
     previewSrc: out.preview ? fileUrl(`/projects/${id}/files/preview.mp4`, "&v=" + ver(out.preview)) : null,
     over, setOver, addFiles, pickFiles, pickCamera: () => camInput.current.click(), setRecording,
-    autoEdit, revertAuto, reshuffle, toPrompter, toVoice, afterAuto, autoFromText, aiScene,
+    autoEdit, revertAuto, reshuffle, toPrompter, toVoice, afterAuto, autoFromText, aiScene, saveStyle,
   };
   const clipIdx = proj.clips.findIndex(c => c.id === selected);
   const clip = clipIdx >= 0 ? proj.clips[clipIdx] : null;
@@ -478,8 +488,9 @@ export default function Editor({ id, user, onLogout }) {
               onAi={() => aiScene(clip)} onRevertBg={() => revertBackground(clip.id)}
               onMove={d => move(clipIdx, d)} onRemove={() => confirmRemoveClip(clip)} />
           ) : tool === "export" ? (
-            <ExportPanel id={id} proj={proj} s={s} busy={busy} hasClips={hasClips} fmtJob={fmtJob} share={share}
-              onRender={() => run("final")} setProj={setProj} setError={setError} setToast={setToast} />
+            <ExportPanel id={id} proj={proj} s={s} user={user} busy={busy} hasClips={hasClips} fmtJob={fmtJob} share={share}
+              onRender={() => run("final")} onSettings={set} onOpenTool={openTool}
+              setProj={setProj} setError={setError} setToast={setToast} />
           ) : Panel ? <Panel c={ctx} /> : null}
         </div>
       </aside>

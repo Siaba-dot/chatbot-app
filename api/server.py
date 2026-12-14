@@ -38,7 +38,8 @@ import engine  # noqa: E402
 import logos  # noqa: E402
 import reels_studio  # noqa: E402
 import video_editor  # noqa: E402
-from api import analysis_routes, cover_routes, director_fx, project_store, split_routes, vidiq_routes, voice_routes  # noqa: E402
+from api import (analysis_routes, cover_routes, director_fx, features, longform_routes, memory_routes,  # noqa: E402
+                 preflight_routes, project_store, split_routes, vidiq_routes, voice_routes)
 import contextlib  # noqa: E402
 
 DATA = accounts.DATA_DIR
@@ -109,7 +110,7 @@ def _user_info(username):
             "limits": accounts.limits_for(username), "contact": app_settings()["contact"],
             "billing": app_settings()["billing"] and username in accounts.managed_users(),
             "subscribed": bool((accounts.managed_users().get(username) or {}).get("stripe_subscription")),
-            "price_label": app_settings().get("price_label", ""),
+            "price_label": app_settings().get("price_label", ""), "features": features.public(),
             "trial_until": cfg.get("trial_until") if accounts.in_trial(cfg) else None}
 
 
@@ -1583,14 +1584,14 @@ def list_projects(user=Depends(current_user)):
         except HTTPException:
             continue
         out.append({"id": p["id"], "title": p["title"], "updated": p["updated"], "clips": len(p["clips"]),
-                    "outputs": p.get("outputs", {})})
+                    "outputs": p.get("outputs", {}), "longform": bool(p.get("longform"))})
     return sorted(out, key=lambda p: -p["updated"])
 
 
 @app.post("/api/projects")
 def create_project(body: NewProject, user=Depends(current_user)):
     proj = {"id": uuid.uuid4().hex[:12], "title": body.title.strip()[:80] or "Naujas Reels",
-            "created": time.time(), "settings": engine.settings_with_defaults(body.settings), "clips": [],
+            "created": time.time(), "settings": engine.settings_with_defaults(memory_routes.new_settings(user, body.settings)), "clips": [],
             "prepared": False, "words": None, "outputs": {}}
     _save(user, proj)
     return _public(proj)
@@ -2178,7 +2179,8 @@ def _run_job(jid, user, pid, kind, quick, words):
                 proj["keep_texts"] = proj.get("line_texts") or proj.get("keep_texts")
             prep = engine.prepare(proj["clips"], proj["settings"], d, client, say,
                                   lambda p: _job_update(jid, progress=round(p * (1 if kind == "prepare" else 0.35),
-                                                                            3)), vo_path=vo_path)
+                                                                            3)), vo_path=vo_path,
+                                  glossary=memory_routes.glossary(user))
             proj["prep_vo"] = vo_key
             if prep["analysis"].get("subtitle_mode") in ("voice", "translated"):
                 accounts.add_minutes_for(user["username"], prep["analysis"]["info"]["duration"] / 60)
@@ -2286,8 +2288,8 @@ def update_lines(pid: str, body: LinesBody, user=Depends(current_user)):
             raise HTTPException(400, "Pirmiausia paruoškite titrus")
         orig = [t for _, _, t in proj["lines"]]
         texts = [str(t)[:300] for t in body.lines][:len(orig)] + orig[len(body.lines):]
-        proj["line_texts"] = None if texts == orig else texts
-    return _public(proj)
+        prev, proj["line_texts"] = proj.get("line_texts") or orig, None if texts == orig else texts
+    return dict(_public(proj), learned=memory_routes.learn(user, prev, texts))  # 🧠 tik nauji pataisymai
 
 
 # ---------- stilių peržiūros (plytelės) ----------
@@ -3096,7 +3098,7 @@ def director(pid: str, body: DirectorBody, user=Depends(current_user)):
         "call to action, website or text at the end – set 'cta' (keep it short, max ~6 words); if the voiceover is "
         "on, also add the invitation as the last sentence of the voiceover text. You MUST call tools to change "
         "anything – never claim a change you did not make with a tool. "
-        f"Voiceover text must be in {lang} with perfect grammar.\nOPTIONS: "
+        f"Voiceover text must be in {lang} with perfect grammar." + memory_routes.rules_prompt(user) + "\nOPTIONS: "
         + json.dumps(_director_options(), ensure_ascii=False))
     messages = [{"role": "system", "content": system}]
     for h in history:
@@ -3375,6 +3377,9 @@ def _cover_src(proj, prep):
     return lambda t: cover_routes.src_time(prep, t, proj["settings"].get("speed", 1.0))
 
 
-for _routes in (voice_routes, split_routes, analysis_routes, cover_routes, vidiq_routes):  # 🎙 📊 🪟 🖼 🔗 vidIQ
+for _routes in (voice_routes, split_routes, analysis_routes, cover_routes, vidiq_routes,  # 🎙 📊 🪟 🖼 🔗 vidIQ
+                memory_routes, longform_routes, preflight_routes):                  # 🧠 ✂ ✅
     _routes.register(app, current_user, _load, _pdir, _save, _public, MAX_UPLOAD, ai=lambda u: openai_client(u),
-                     prep=_load_prep, secret=_secret, update=_update)
+                     prep=_load_prep, secret=_secret, update=_update,
+                     jobs={"start": _start, "update": _job_update, "cancelled": _finish_cancelled, "Cancelled": JobCancelled},
+                     create=lambda u, title, settings: create_project(NewProject(title=title, settings=settings), u))

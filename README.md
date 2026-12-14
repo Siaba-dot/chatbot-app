@@ -192,6 +192,22 @@ tik savininkui (kitam – 404), neprisijungus – 401. Failų vardai valomi, ser
   20 per 10 min. (429). Kodas: `vidiq.py` (MCP, `REELS_VIDIQ_MCP`), `api/vidiq_routes.py`, `web/src/Vidiq.jsx`.
   Testai: `tests/test_vidiq.py` (vidIQ visada imituojamas).
 
+## 🧠 Studijos atmintis, ✂️ ilgas video → Reels, ✅ patikra prieš publikuojant
+- **Studijos atmintis** (meniu → „Studijos atmintis“, `#/atmintis`): tą patį titrų taisymą (vardą, prekės ženklą)
+  pakartojus 2 kartus, jis įrašomas į žodyną ir taikomas visuose kituose projektuose – ir kaip užuomina kalbos
+  atpažinimui, ir po jo. Žodyną galima pildyti, išjungti, trinti. AI režisieriaus žinutę galima įsiminti kaip taisyklę.
+  „Išsaugoti kaip mano stilių“ (Stilius) – kiekvienas naujas projektas pradedamas šiais nustatymais.
+  Kodas: `studio_memory.py`, `api/memory_routes.py`, `web/src/Memory.jsx`. Testai: `tests/test_studio_memory.py`.
+- **Ilgas video → keli Reels** (projektai → „Iš ilgo video“, `#/iskarpos`): iki 60 min. įrašas; Premium – AI parenka
+  3–8 atkarpas su kabliuku ir priežastimi (užskaitomos minutės), kitaip – pagal pauzes nemokamai. Pasirinktos atkarpos
+  tampa atskirais projektais. Kodas: `longform.py`, `api/longform_routes.py`, `web/src/Longform.jsx`.
+  Testai: `tests/test_longform.py`.
+- **Patikra prieš publikuojant** (Eksportas → „Patikra prieš publikuojant“): garsumas (LUFS, true peak), juoda / tyli
+  pradžia, trukmė, raiška, titrų ir kabliuko vieta saugiose zonose, pasenęs video; „Pataisyti“ pakeičia nustatymą.
+  Kodas: `preflight.py`, `api/preflight_routes.py`, `web/src/studio/Preflight.jsx`. Testai: `tests/test_preflight.py`.
+- Funkcijas galima išjungti: `REELS_FEATURES_OFF=atmintis,iskarpos,patikra`. Auditas ir pagrindimas –
+  `COMPETITIVE_AUDIT.md`, `INNOVATION_ROADMAP.md`, kaštai – `OPERATING_COSTS.md`.
+
 ## 🔐 Klientai ir planai (svetainei)
 Kai Streamlit Secrets (⋮ → Settings → Secrets) aprašomi klientai, studija atsidaro tik prisijungus:
 

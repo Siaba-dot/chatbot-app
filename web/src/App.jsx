@@ -4,6 +4,8 @@ import Login from "./Login.jsx";
 import Projects from "./Projects.jsx";
 import Editor from "./Editor.jsx";
 import Admin from "./Admin.jsx";
+import Memory from "./Memory.jsx";
+import Longform from "./Longform.jsx";
 import Reset from "./Reset.jsx";
 import { Terms, Privacy, Refund } from "./Legal.jsx";
 import Landing, { Pricing } from "./Landing.jsx";
@@ -19,6 +21,9 @@ function useRoute() {
   }, []);
   const m = hash.match(/^#\/p\/([a-f0-9]{12})/);
   if (hash.startsWith("#/admin")) return { page: "admin" };
+  if (hash.startsWith("#/atmintis")) return { page: "memory" };
+  const lf = hash.match(/^#\/iskarpos(?:\/([a-f0-9]{12}))?/);
+  if (lf) return { page: "longform", id: lf[1] || null };
   if (hash.startsWith("#/terms")) return { page: "terms" };
   if (hash.startsWith("#/privacy")) return { page: "privacy" };
   if (hash.startsWith("#/refund")) return { page: "refund" };
@@ -59,6 +64,7 @@ export default function App() {
   if (route.page === "login" || route.page === "register") { window.location.hash = ""; return null; }
 
   const logout = () => { setToken(""); setUser(null); window.location.hash = ""; };
+  const on = k => (user.features || {})[k] !== false;  // serveryje išjungtos funkcijos nerodomos
   if (route.page === "editor") return <Editor key={route.id} id={route.id} user={user} onLogout={logout} />;
   return (
     <>
@@ -73,8 +79,9 @@ export default function App() {
         </div>
         <UserMenu user={user} onLogout={logout} />
       </header>
-      {route.page === "admin" && user.plan === "admin"
-        ? <Admin me={user} />
+      {route.page === "admin" && user.plan === "admin" ? <Admin me={user} />
+        : route.page === "memory" && on("atmintis") ? <Memory />
+        : route.page === "longform" && on("iskarpos") ? <Longform key={route.id || "new"} pid={route.id} user={user} />
         : <Projects user={user} onUserChange={() => api("/me").then(setUser)} />}
     </>
   );

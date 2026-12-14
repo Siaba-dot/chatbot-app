@@ -1,7 +1,7 @@
 // Įrankių nustatymai (dešinysis skydelis). Kiekvienas įrankis – viena funkcija, gauna bendrą kontekstą `c`.
 // Logika (serverio kvietimai) lieka Editor.jsx – čia tik išdėstymas.
 import React, { useState } from "react";
-import { Mic, RefreshCw, Shuffle, Smartphone, Upload, Undo2, Video, Wand2 } from "lucide-react";
+import { BookmarkCheck, Mic, RefreshCw, Shuffle, Smartphone, Upload, Undo2, Video, Wand2 } from "lucide-react";
 import ScriptGen from "../ScriptGen.jsx";
 import Analyzer from "../Analyzer.jsx";
 import Broll from "../Broll.jsx";
@@ -146,6 +146,11 @@ export function StylePanel({ c }) {
       <SplitLayoutCard id={id} s={s} set={c.setLayout} setError={c.setError}
         onProject={p => { c.setProj(p); c.setS(p.settings); if (p.settings.split_bg.on) c.setShow("layout"); }}
         onEdit={() => c.setShow("layout")} />
+      {(c.user.features || {}).atmintis !== false && (
+        <Group title="Mano stilius" hint="Šablonas, titrai, spalvos, muzika ir paskyra įsimenami – kiekvienas naujas projektas prasidės jais. Tvarkyti: paskyros meniu → Studijos atmintis.">
+          <Button icon={BookmarkCheck} onClick={c.saveStyle}>Išsaugoti kaip mano stilių</Button>
+        </Group>
+      )}
     </>
   );
 }
@@ -182,7 +187,7 @@ export function SubsPanel({ c }) {
           </select>
         </div>
       </Group>
-      <Group title="Tekstas" hint="Pataisykite klaidas. *Žvaigždutėmis* pažymėti žodžiai paryškinami."
+      <Group title="Tekstas" hint="Pataisykite klaidas. *Žvaigždutėmis* pažymėti žodžiai paryškinami. Pasikartojančius pataisymus (vardus, terminus) studija įsimena ir kitą kartą ištaiso pati."
              aside={<Button size="small" icon={proj.prepared ? RefreshCw : Mic} disabled={c.busy || !c.hasClips} onClick={() => c.run("prepare")}>
                {proj.prepared ? "Atpažinti iš naujo" : "Atpažinti kalbą"}</Button>}>
         {!user.ai && (
