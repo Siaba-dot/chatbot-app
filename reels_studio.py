@@ -19,6 +19,7 @@ import threading
 import time
 
 import animations
+import frame_io
 import fxpack
 import splitbg
 import video_editor
@@ -1174,6 +1175,11 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
                 status("Dedu foną viršuje…")
             path = splitbg.compose(path, split_bg["path"], split_bg, os.path.join(tmp, "split.mp4"), W, H, fps, tmp,
                                    quick=preview)
+        fx_report = None  # 3D efektai – pagal tikrąją vaizdo trukmę (po pauzių, greičio, trumpinimo)
+        if anims and any(g.get("kind") in fxpack.SPIN_KINDS for g in anims.get("gfx", [])):
+            gfx_fit, fx_report = fxpack.fit_plan(anims["gfx"], frame_io.video_end(path), speed,
+                                                 max_length if trimmed else None)
+            anims = dict(anims, gfx=gfx_fit)
         ass = os.path.join(tmp, "reels.ass")
         with open(ass, "w", encoding="utf-8") as f:
             f.write(build_overlay_ass(W, H, duration, hook, hook_duration, cta, cta_duration, handle, accent,
@@ -1229,8 +1235,12 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
                         progress(0.5 * k / max(1, n_))
                     if status:
                         status(f"Kuriu 3D efektus: {k} iš {n_}…" if k < n_ else "Baigiu video…")
+                failed = []
                 path = fxpack.apply_spins(path, spins, os.path.join(tmp, "spins.mp4"), W, H, fps, tmp, speed,
-                                          on_progress=_spin_prog)
+                                          on_progress=_spin_prog, failed=failed)
+                fx_report = dict(fx_report or {}, failed=failed, applied=len(spins) - len(failed))
+                spins = [it for it in spins if not any(f["t"] == round(it["t"], 2) and f["kind"] == it["kind"]
+                                                       for f in failed)]  # nepavykusių efektų garsų nėra
                 if progress:  # likusi dalis – galutinis kodavimas
                     _p0 = progress
                     progress = lambda p_: _p0(0.5 + 0.5 * p_)  # noqa: E731
@@ -1486,7 +1496,7 @@ def finish(path, out_path, hook="", hook_duration=3.0, cta="", cta_duration=2.5,
     finally:
         import shutil
         shutil.rmtree(tmp, ignore_errors=True)
-    return {"duration": total, "width": W, "height": H, "trimmed": trimmed}
+    return {"duration": total, "width": W, "height": H, "trimmed": trimmed, "fx": fx_report}
 
 
 def _cover_mask(tmp, width, height, hook, accent, template, ypos=0.42, size=1.0):

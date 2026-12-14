@@ -40,6 +40,13 @@ export default function Director({ id, user, busyJob, onChanged, onAiScene, setE
     if (!ok) return;
     api(`/projects/${id}/director`).then(r => { setMsgs(r.messages || []); setLeft(r.left); }).catch(() => {});
   }, [id, ok]);
+  // peržiūra baigta – serveris jau parašė, ar suplanuoti efektai tikrai pritaikyti
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (wasBusy.current && !busyJob && ok)
+      api(`/projects/${id}/director`).then(r => setMsgs(r.messages || [])).catch(() => {});
+    wasBusy.current = !!busyJob;
+  }, [busyJob, id, ok]);
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [msgs, busy]);
 
   async function send(m) {

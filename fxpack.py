@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 
+import frame_io
 import geom
 import video_editor
 from video_editor import FONT_DIR, FONT_NAME, _ass_escape, _ass_time
@@ -697,21 +698,13 @@ def render_spin(src, t, kind, out_path, W, H, fps=30, dur=None, text=""):
         return render_shatter(src, t, out_path, W, H, fps, dur)
     d = dur or LEN[kind]
     n = round(d * fps)
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", src, "-t", f"{d:.3f}", "-vf",
-                          f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}",
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
-    fsz = W * H * 3
-    frames = [raw[i:i + fsz] for i in range(0, len(raw) - fsz + 1, fsz)][:n]
-    if not frames:
-        raise RuntimeError("Nepavyko paimti kadrų efektui")
+    frames = frame_io.grab(src, t, d, W, H, fps, n)
     bg = Image.new("RGB", (W, H))
     gy = np.linspace(0, 1, H)[:, None]
     gx = np.abs(np.linspace(-1, 1, W))[None, :]
     lum = (38 - 18 * gy - 10 * gx).clip(10, 60)
     bg = Image.fromarray(np.dstack([lum * 0.9, lum * 0.92, lum]).astype("uint8"))
-    proc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
-                             "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-                             "-pix_fmt", "yuv420p", out_path], stdin=subprocess.PIPE)
+    proc = frame_io.encoder(out_path, W, H, fps, 16)
     for i in range(n):
         fr = Image.frombytes("RGB", (W, H), frames[min(i, len(frames) - 1)])
         u = i / max(1, n - 1)
@@ -778,11 +771,7 @@ def render_spin(src, t, kind, out_path, W, H, fps=30, dur=None, text=""):
         if back_fade > 0.005:  # telefonui tolstant vėl išryškėja tikras video
             out = Image.blend(out, fr, back_fade)
         proc.stdin.write(out.tobytes())
-    proc.stdin.close()
-    proc.wait()
-    if proc.returncode != 0:
-        raise RuntimeError("Nepavyko sukurti 3D efekto")
-    return out_path
+    return frame_io.close_encoder(proc, "3D efekto")
 
 
 def gold_stagger(nl):
@@ -958,48 +947,108 @@ def calm_windows(items, speed=1.0):
             for it in items if it["kind"] in screenfx.CALM_KINDS]
 
 
+def item_len(it):
+    """3D efekto trukmė galutiniame video (s) – ta pati, kurią naudoja _render_item."""
+    if it["kind"] == logos.KIND:
+        return float(logos.LEN)
+    if it["kind"] in accents.KINDS or it["kind"] in screenfx.KINDS:
+        return float(it.get("dur") or LEN[it["kind"]])
+    return float(LEN[it["kind"]])
+
+
+def fit_spins(items, end):
+    """Patikrina, ar kiekvienam 3D efektui pakanka vaizdo kadrų. items – galutinio video laiku, end – tikroji
+    vaizdo pabaiga (s, galutiniu laiku: po pauzių iškirpimo, pagreitinimo, trumpinimo).
+    Efektas, kuris netelpa iki pabaigos, perkeliamas taip, kad baigtųsi kartu su vaizdu; jei ir taip netelpa
+    (per trumpas video arba ta vieta užimta) – praleidžiamas. Grąžina (tinkami, pastabos)."""
+    kept, notes = [], []
+    for it in sorted(items, key=lambda x: x["t"]):
+        L, t = item_len(it), float(it["t"])
+        if t + L <= end + 0.05:
+            kept.append(it)
+            continue
+        note = {"kind": it["kind"], "t": round(t, 2), "end": round(end, 2)}
+        to = round(max(0.0, end - L), 2)
+        if end < max(0.5, L * 0.5):
+            notes.append(dict(note, status="skipped", reason=f"video per trumpas ({end:.1f} s) šiam efektui"))
+        elif any(to < k["t"] + item_len(k) - 0.05 and k["t"] < to + L - 0.05 for k in kept):  # persidengtų
+            notes.append(dict(note, status="skipped",
+                              reason=f"vaizdas baigiasi {end:.1f} s, o prieš pabaigą jau yra kitas efektas"))
+        else:
+            kept.append(dict(it, t=to))
+            notes.append(dict(note, status="moved", to=to,
+                              reason=f"vaizdas baigiasi {end:.1f} s – efektas perkeltas į {to:.1f} s"))
+    return sorted(kept, key=lambda x: x["t"]), notes
+
+
+def fit_plan(gfx, src_end, speed=1.0, max_length=None):
+    """Plano grafika (montažo laiku) pagal TIKRĄJĄ vaizdo trukmę po visų montažo operacijų: src_end – sumontuoto
+    vaizdo pabaiga (s, prieš pagreitinimą), speed – pagreitinimas, max_length – trukmės riba (galutiniu laiku).
+    Grąžina (grafika, ataskaita {"video_end", "notes"}); pastabų laikai – galutiniu (peržiūros) laiku."""
+    end = src_end / speed
+    if max_length:
+        end = min(end, float(max_length))
+    spins = [dict(g, t=g["t"] / speed) for g in gfx if g.get("kind") in SPIN_KINDS]
+    kept, notes = fit_spins(spins, end)
+    out = [g for g in gfx if g.get("kind") not in SPIN_KINDS] + [dict(g, t=round(g["t"] * speed, 3)) for g in kept]
+    return sorted(out, key=lambda g: g["t"]), {"video_end": round(end, 2), "notes": notes}
+
+
 def _render_item(args):
-    """Vieno 3D efekto atkarpa (atskirame procese – keli efektai piešiami lygiagrečiai)."""
+    """Vieno 3D efekto atkarpa (atskirame procese – keli efektai piešiami lygiagrečiai).
+    Grąžina (atkarpa, None) arba (None, klaida vartotojui) – vieno efekto klaida nestabdo viso montažo."""
     path, t, it, clip, W, H, fps, speed = args
-    if it["kind"] in accents.KINDS:  # ✨ 3D akcentas su savo vieta, dydžiu, spalva ir trukme
-        accents.render(path, t, it, clip, W, H, fps, float(it.get("dur") or LEN[it["kind"]]) * speed)
-    elif it["kind"] in screenfx.KINDS:  # 📺 visas klipas tampa 3D objektu (trukmę pasirenka vartotoja)
-        screenfx.render(path, t, it, clip, W, H, fps, float(it.get("dur") or LEN[it["kind"]]) * speed)
-    elif it["kind"] == logos.KIND:  # 🏷 paminėtas logotipas
-        accents.render(path, t, it, clip, W, H, fps, logos.LEN * speed, draw_fn=logos.draw)
-    else:
-        render_spin(path, t, it["kind"], clip, W, H, fps, LEN[it["kind"]] * speed, it.get("text", ""))
-    return clip
+    try:
+        if it["kind"] in accents.KINDS:  # ✨ 3D akcentas su savo vieta, dydžiu, spalva ir trukme
+            accents.render(path, t, it, clip, W, H, fps, item_len(it) * speed)
+        elif it["kind"] in screenfx.KINDS:  # 📺 visas klipas tampa 3D objektu (trukmę pasirenka vartotoja)
+            screenfx.render(path, t, it, clip, W, H, fps, item_len(it) * speed)
+        elif it["kind"] == logos.KIND:  # 🏷 paminėtas logotipas
+            accents.render(path, t, it, clip, W, H, fps, item_len(it) * speed, draw_fn=logos.draw)
+        else:
+            render_spin(path, t, it["kind"], clip, W, H, fps, item_len(it) * speed, it.get("text", ""))
+        return clip, None
+    except frame_io.FrameError as e:  # diagnostika jau žurnale
+        return None, str(e)
+    except Exception as e:  # noqa: BLE001 – netikėta klaida: visas pėdsakas žurnale, vartotojui – trumpai
+        frame_io.log.exception("3D efektas %s ties %.2f s (%s): %s", it.get("kind"), t, path, e)
+        return None, "Nepavyko sukurti efekto"
 
 
-def apply_spins(path, items, out_path, W, H, fps, tmp, speed=1.0, on_progress=None):
+def apply_spins(path, items, out_path, W, H, fps, tmp, speed=1.0, on_progress=None, failed=None):
     """Įdeda 3D efektus į video (prieš spalvas, titrus ir kt. – jie piešiami ant viršaus kaip įprasta).
-    Efektai piešiami lygiagrečiai (keli procesoriaus branduoliai); on_progress(atlikta, iš viso) – eigai rodyti."""
+    Efektai piešiami lygiagrečiai (keli procesoriaus branduoliai); on_progress(atlikta, iš viso) – eigai rodyti.
+    Nepavykęs efektas praleidžiamas (kiti lieka); failed – sąrašas, į kurį įrašomi {"kind", "t", "reason"}."""
     jobs = [(path, it["t"] * speed, it, os.path.join(tmp, f"spin{i}.mp4"), W, H, fps, speed)
             for i, it in enumerate(items)]
-    rendered = [(j[1], j[3]) for j in jobs]
+    results = {}
     if on_progress:
         on_progress(0, len(jobs))
     workers = min(len(jobs), max(1, (os.cpu_count() or 2) - 1))
-    done = 0
     if workers > 1:
         try:
             import concurrent.futures as cf
             import multiprocessing as mp
             with cf.ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("spawn")) as ex:
-                for fut in cf.as_completed([ex.submit(_render_item, j) for j in jobs]):
-                    fut.result()
-                    done += 1
+                futs = {ex.submit(_render_item, j): k for k, j in enumerate(jobs)}
+                for fut in cf.as_completed(futs):
+                    results[futs[fut]] = fut.result()
                     if on_progress:
-                        on_progress(done, len(jobs))
+                        on_progress(len(results), len(jobs))
         except Exception:  # procesų paleisti nepavyko (ribota aplinka) – likę efektai piešiami po vieną
-            done = 0
-    if done < len(jobs):
-        for k, j in enumerate(jobs, 1):
-            if not os.path.exists(j[3]):
-                _render_item(j)
+            frame_io.log.warning("3D efektai: lygiagretus piešimas nepavyko – piešiama po vieną", exc_info=True)
+    for k, j in enumerate(jobs):
+        if k not in results:
+            results[k] = _render_item(j)
             if on_progress:
-                on_progress(k, len(jobs))
+                on_progress(len(results), len(jobs))
+    rendered = []
+    for k, j in enumerate(jobs):
+        clip, err = results[k]
+        if clip and os.path.exists(clip):
+            rendered.append((j[1], clip))
+        elif failed is not None:
+            failed.append({"kind": j[2]["kind"], "t": round(j[2]["t"], 2), "reason": err or "Nepavyko sukurti efekto"})
     if not rendered:
         return path
     cmd = ["ffmpeg", "-y", "-v", "error", "-i", path]
@@ -1012,8 +1061,13 @@ def apply_spins(path, items, out_path, W, H, fps, tmp, speed=1.0, on_progress=No
     cmd += ["-filter_complex", ";".join(chain), "-map", f"[{last}]", *amap, "-c:v", "libx264", "-preset",
             "ultrafast", "-crf", "14", "-pix_fmt", "yuv420p", *acodec, out_path]  # tarpinis failas – greitai
     r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        raise RuntimeError("Nepavyko įdėti 3D efekto: " + r.stderr[-300:])
+    if r.returncode != 0:  # sudėti nepavyko – video lieka be 3D efektų, bet montažas tęsiamas
+        frame_io.log.error("3D efektų sudėjimas: returncode=%s src=%s efektų=%d stderr=%s", r.returncode, path,
+                           len(rendered), r.stderr.strip()[-2000:] or "-")
+        if failed is not None:
+            failed += [{"kind": j[2]["kind"], "t": round(j[2]["t"], 2), "reason": "Nepavyko įdėti efekto į video"}
+                       for j in jobs if results[jobs.index(j)][0]]
+        return path
     return out_path
 
 
@@ -1130,13 +1184,7 @@ def render_laptop(src, t, out_path, W, H, fps=30, dur=None):
     W0, H0 = W, H
     ss = 1.5 if W0 < 1000 else 1.0  # supersampling (didelėje raiškoje kraštai ir taip lygūs – greičiau)
     W, H = round(W0 * ss) // 2 * 2, round(H0 * ss) // 2 * 2
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", src, "-t", f"{d:.3f}", "-vf",
-                          f"scale={W0}:{H0}:force_original_aspect_ratio=increase,crop={W0}:{H0},fps={fps}",
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
-    fsz = W0 * H0 * 3
-    frames = [raw[i:i + fsz] for i in range(0, len(raw) - fsz + 1, fsz)][:n]
-    if not frames:
-        raise RuntimeError("Nepavyko paimti kadrų efektui")
+    frames = frame_io.grab(src, t, d, W0, H0, fps, n)
     e = lambda x: 0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, x)))  # noqa: E731
     yy, xx = np.mgrid[0:H, 0:W]
     vign = (1 - 0.42 * (((xx - W * 0.4) / (W * 0.9)) ** 2 + ((yy - H * 0.4) / (H * 0.85)) ** 2)).clip(0.5, 1)
@@ -1146,9 +1194,7 @@ def render_laptop(src, t, out_path, W, H, fps=30, dur=None):
     for ty_ in range(10):
         for tx_ in range(6):
             table.paste(tile.transpose(Image.FLIP_LEFT_RIGHT) if (tx_ + ty_) % 2 else tile, (tx_ * 520, ty_ * 520))
-    proc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W0}x{H0}",
-                             "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-                             "-pix_fmt", "yuv420p", out_path], stdin=subprocess.PIPE)
+    proc = frame_io.encoder(out_path, W0, H0, fps, 16)
     sw_end = W * 0.84  # atitolus ekranas gulsčias (16:10)
     sh_end = sw_end * 10 / 16
     tw = int(W * 0.9)
@@ -1308,11 +1354,7 @@ def render_laptop(src, t, out_path, W, H, fps=30, dur=None):
         if back_fade > 0.005:
             out = Image.blend(out, fr0, back_fade)
         proc.stdin.write(out.tobytes())
-    proc.stdin.close()
-    proc.wait()
-    if proc.returncode != 0:
-        raise RuntimeError("Nepavyko sukurti 3D efekto")
-    return out_path
+    return frame_io.close_encoder(proc, "3D efekto")
 
 
 # ======================= ✨ auksinės raidės: iš telefono ekrano ant stalo išslysta pirmas žodis =======================
@@ -1397,13 +1439,7 @@ def render_gold(src, t, text, out_path, W, H, fps=30, dur=None):
     from PIL import Image, ImageDraw, ImageFilter
     d = dur or LEN["gold3d"]
     n = round(d * fps)
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", src, "-t", f"{d:.3f}", "-vf",
-                          f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}",
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
-    fsz = W * H * 3
-    frames = [raw[i:i + fsz] for i in range(0, len(raw) - fsz + 1, fsz)][:n]
-    if not frames:
-        raise RuntimeError("Nepavyko paimti kadrų efektui")
+    frames = frame_io.grab(src, t, d, W, H, fps, n)
     word = re.sub(r"[^\w\-]", "", (text or "").replace(video_editor.KEY_MARK, "")).upper()[:12] or "WOW"
     face, side, mask = _gold_text(word, 260)
     letters, word_w = _gold_letters(word, 260)
@@ -1412,9 +1448,7 @@ def render_gold(src, t, text, out_path, W, H, fps=30, dur=None):
     yy, xx = np.mgrid[0:H, 0:W]
     vign = (1 - 0.4 * (((xx - W * 0.4) / (W * 0.9)) ** 2 + ((yy - H * 0.35) / (H * 0.8)) ** 2)).clip(0.55, 1)
     bgc = Image.fromarray((np.dstack([vign * 108, vign * 112, vign * 118])).astype("uint8"))
-    proc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
-                             "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-                             "-pix_fmt", "yuv420p", out_path], stdin=subprocess.PIPE)
+    proc = frame_io.encoder(out_path, W, H, fps, 16)
     L = np.array([-0.35, -0.8, 0.5])
     L = L / np.linalg.norm(L)
     dist = H * 2.0
@@ -1564,11 +1598,7 @@ def render_gold(src, t, text, out_path, W, H, fps=30, dur=None):
         if back > 0.005:
             out = Image.blend(out, fr, back)
         proc.stdin.write(out.tobytes())
-    proc.stdin.close()
-    proc.wait()
-    if proc.returncode != 0:
-        raise RuntimeError("Nepavyko sukurti 3D efekto")
-    return out_path
+    return frame_io.close_encoder(proc, "3D efekto")
 
 
 # ======================= 💥 dūžtantis ekranas: įtrūkimai → 3D šukės išlekia → po jomis kitas kadras =======================
@@ -1623,13 +1653,7 @@ def render_shatter(src, t, out_path, W, H, fps=30, dur=None):
     from PIL import Image, ImageDraw, ImageFilter
     d = dur or LEN["shatter3d"]
     n = round(d * fps)
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", src, "-t", f"{d:.3f}", "-vf",
-                          f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}",
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
-    fsz = W * H * 3
-    frames = [raw[i:i + fsz] for i in range(0, len(raw) - fsz + 1, fsz)][:n]
-    if not frames:
-        raise RuntimeError("Nepavyko paimti kadrų efektui")
+    frames = frame_io.grab(src, t, d, W, H, fps, n)
     i_sh = max(0, min(len(frames) - 1, round(SHATTER_AT * (n - 1)) - 1))
     frozen = Image.frombytes("RGB", (W, H), frames[i_sh]).convert("RGBA")  # kadras, kuris subyra
     I, polys = _shards(W, H)
@@ -1659,9 +1683,7 @@ def render_shatter(src, t, out_path, W, H, fps=30, dur=None):
     yy, xx = np.mgrid[0:H, 0:W]
     vign = (1 - 0.4 * (((xx - W * 0.4) / (W * 0.9)) ** 2 + ((yy - H * 0.35) / (H * 0.8)) ** 2)).clip(0.55, 1)
     bgc = Image.fromarray((np.dstack([vign * 108, vign * 112, vign * 118])).astype("uint8"))
-    proc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
-                             "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-                             "-pix_fmt", "yuv420p", out_path], stdin=subprocess.PIPE)
+    proc = frame_io.encoder(out_path, W, H, fps, 16)
     L = np.array([-0.35, -0.8, 0.5])
     L = L / np.linalg.norm(L)
     dist = H * 2.0
@@ -1771,8 +1793,4 @@ def render_shatter(src, t, out_path, W, H, fps=30, dur=None):
         if z < 0.999:
             out = Image.blend(fr, out, min(1.0, z * 1.2))
         proc.stdin.write(out.tobytes())
-    proc.stdin.close()
-    proc.wait()
-    if proc.returncode != 0:
-        raise RuntimeError("Nepavyko sukurti 3D efekto")
-    return out_path
+    return frame_io.close_encoder(proc, "3D efekto")

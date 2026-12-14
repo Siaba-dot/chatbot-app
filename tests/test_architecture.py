@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 0 – pagrindas (ffmpeg, tekstai), 1 – efektai ir analizė, 2 – galutinis video, 3 – darbų eiga,
 # 4 – sąsajos (HTTP API, Streamlit). Žemesni sluoksniai nežino apie aukštesnius ir apie žiniatinklio karkasus.
 LAYERS = {
-    "video_editor": 0, "scripts": 0, "style": 0, "geom": 0,
+    "video_editor": 0, "scripts": 0, "style": 0, "geom": 0, "frame_io": 0,
     "animations": 1, "accents": 1, "aim": 1, "vidiq": 1, "bgswap": 1, "analyzer": 1, "logos": 1, "aitheme": 1, "screenfx": 1, "officefx": 1, "splitbg": 1, "fxpack": 1, "automontage": 1,
     "studio_memory": 1, "longform": 1, "preflight": 1,
     "viewer_zones": 1, "viewer_scan": 1, "viewer_report": 1, "viewer_ai": 1, "autofix": 1, "context_check": 1,

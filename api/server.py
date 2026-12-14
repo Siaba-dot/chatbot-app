@@ -2234,6 +2234,7 @@ def _run_job(jid, user, pid, kind, quick, words):
         os.replace(part, out)
         plan = json.loads(json.dumps(fin.get("plan"), default=float))
         result = {"file": name, "edit_sig": _edit_sig(proj), "duration": fin.get("duration"), "width": fin.get("width"),
+                  "fx": fin.get("fx"), "fx_message": director_fx.fx_message(fin.get("fx")),  # 3D efektų ataskaita
                   "height": fin.get("height"), "plan_reused": plan is not None and bool(cache.get("plan"))
                   and cache.get("sig") == sig}
         if not quick:
@@ -2259,6 +2260,7 @@ def _run_job(jid, user, pid, kind, quick, words):
         with _update(user, pid) as cur:
             cur["outputs"][("preview" if quick else "final")] = dict(result, at=at)
             cur["plan_cache"] = {"sig": sig, "plan": plan}
+            director_fx.render_note(cur, fin.get("fx"))  # režisierius praneša tik po realaus sukūrimo
         if not quick and extra:
             ctx = dict(prep=prep, d=d, vo_path=vo_path, client=client, words=words, broll=broll,
                        logo=logo if os.path.exists(logo) else None, plan=plan, main=main, at=at)
@@ -2866,8 +2868,8 @@ def _director_state(proj):
     subs = None
     if proj.get("lines"):
         texts = proj.get("line_texts") or [t for _, _, t in proj["lines"]]
-        subs = [[i, round(a, 1), t] for i, ((a, _b, _t), t) in enumerate(zip(proj["lines"], texts))]
-    return {"settings": {k: s_.get(k) for k in DIRECTOR_SETTINGS + ("effects",)}, "fx": director_fx.state(s_),
+        subs = [[i, round(a / float(s_.get("speed") or 1.0), 1), t] for i, ((a, _b, _t), t) in enumerate(zip(proj["lines"], texts))]
+    return {"settings": {k: s_.get(k) for k in DIRECTOR_SETTINGS + ("effects",)}, "fx": director_fx.state(s_, proj),
             "voiceover": s_.get("voiceover"), "scenes": clips, "subtitles": subs}
 
 
@@ -3027,7 +3029,7 @@ def _director_exec(user, pid, name, a, proposals):
     if name == "no_change":
         return "ok, nothing changed"
     if name in director_fx.NAMES:  # ✨ efektai, grafika, animacijos – per įprastą /settings
-        patch, res = director_fx.apply(name, a, proj["settings"])
+        patch, res = director_fx.apply(name, a, proj["settings"], director_fx.video_end(proj))
         if patch:
             update_settings(pid, SettingsBody(settings=patch), user)
         return res
@@ -3154,12 +3156,12 @@ def director(pid: str, body: DirectorBody, user=Depends(current_user)):
                     descr.append(d_)
             messages.append({"role": "tool", "tool_call_id": c.id, "content": res})
     accounts.add_usage(user["username"], "director", 1)
-    reply = reply or ("Atlikta." if actions else "Nieko nepakeičiau – patikslinkite, ką norite pakeisti.")
+    reply = director_fx.reply_note(reply or ("Atlikta." if actions else "Nieko nepakeičiau – patikslinkite, ką norite pakeisti."), actions)
     if not actions and re.search(r"(pridėjau|pakeičiau|pakeista|pridėta|atlikta|sutrumpinau|nustačiau)", reply, re.I):
         reply += "\n\n⚠ Pakeitimų iš tikrųjų nepadariau – pabandykite parašyti konkrečiau."
     with _update(user, pid) as proj:
         proj["director"] = (proj.get("director", []) + [{"role": "user", "text": msg},
-                                                         {"role": "assistant", "text": reply, "done": descr}])[-40:]
+                                                         {"role": "assistant", "text": reply, "done": descr, **director_fx.pending(actions)}])[-40:]
     ai_job = None
     if proposals:  # AI kadrai – fone, vienas po kito
         with _jobs_lock:
@@ -3276,9 +3278,11 @@ def _run_fx_preview(jid, user, pid, kind, t, item):
                     os.unlink(os.path.join(d, old_))
                 except OSError:
                     pass
-        reels_studio.finish(seg, out, anims={"gfx": [g]}, color="Natūralios", effects=(), progress_bar="Ne",
-                            preview=True, accent=proj["settings"].get("accent") or "Auksas")
+        fin = reels_studio.finish(seg, out, anims={"gfx": [g]}, color="Natūralios", effects=(), progress_bar="Ne",
+                                  preview=True, accent=proj["settings"].get("accent") or "Auksas")
         os.unlink(seg)
+        if director_fx.fx_message(fin.get("fx")):  # efektas nepavyko ar perkeltas – peržiūra be jo būtų klaidinanti
+            raise ValueError(director_fx.fx_message(fin.get("fx")))
         _job_update(jid, status="done", progress=1.0, message="Paruošta",
                     result={"file": os.path.basename(out), "kind": kind, "t": round(t0, 2), "text": g.get("text"),
                             "item": dict(it, t=round(t0, 2))})
